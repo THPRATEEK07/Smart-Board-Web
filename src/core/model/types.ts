@@ -60,12 +60,26 @@ export interface ShapeElement extends BaseElement {
   angleDeg?: number;
 }
 
+export interface BoardImageElement extends BaseElement {
+  type: 'image';
+  assetId: string;
+  width: number;
+  height: number;
+  alt?: string;
+}
+
+export interface BackupAsset {
+  id: string;
+  mimeType: string;
+  dataUrl: string;
+}
+
 /**
  * Discriminated union of board elements.
- * Additional types (BoardImage in P2.D, TextBox in P2.E, Graph/Equation in P6)
+ * Additional types (TextBox in P2.E, Graph/Equation in P6)
  * are added in their phases with migrations when needed.
  */
-export type BoardElement = Stroke | ShapeElement;
+export type BoardElement = Stroke | ShapeElement | BoardImageElement;
 
 export interface Background {
   type: 'solid';
@@ -91,6 +105,7 @@ export interface Project {
 export interface ProjectDocument {
   project: Project;
   slides: Slide[];
+  assets?: BackupAsset[];
 }
 
 export function assertNever(value: never): never {

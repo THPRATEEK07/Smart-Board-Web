@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Eraser,
   Hand,
+  ImagePlus,
   Minimize2,
   MoreHorizontal,
   MousePointer2,
@@ -29,6 +30,7 @@ import {
 } from '../../shared/tokens/contrast';
 import { ToolButton } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
+import { ImagePopup } from '../images/ImagePopup';
 import { ShapesPopup } from '../shapes/ShapesPopup';
 import { PagerCapsule } from './PagerCapsule';
 import { ToolOptionsPopup, type ToolPopupKind } from './ToolOptionsPopup';
@@ -50,6 +52,8 @@ export interface FloatingControlBarProps {
   onOpenMore?: () => void;
   onPaste?: () => void;
   onAddShape?: (kind: ShapeKind) => void;
+  onAddImageFile?: (file: File) => void;
+  onPasteImage?: () => void;
   onExitPresent?: () => void;
 }
 
@@ -68,6 +72,8 @@ export function FloatingControlBar({
   onOpenMore,
   onPaste,
   onAddShape,
+  onAddImageFile,
+  onPasteImage,
   onExitPresent,
 }: FloatingControlBarProps) {
   const activeTool = useToolStore((state) => state.activeTool);
@@ -84,9 +90,11 @@ export function FloatingControlBar({
   const [hidden, setHidden] = useState(false);
   const [popupKind, setPopupKind] = useState<ToolPopupKind | null>(null);
   const [shapesOpen, setShapesOpen] = useState(false);
+  const [imageOpen, setImageOpen] = useState(false);
 
   const handleToolClick = (tool: 'pen' | 'eraser' | 'select') => {
     setShapesOpen(false);
+    setImageOpen(false);
     if (activeTool === tool) {
       setPopupKind((curr) => (curr === tool ? null : tool));
     } else {
@@ -97,7 +105,14 @@ export function FloatingControlBar({
 
   const toggleShapes = () => {
     setPopupKind(null);
+    setImageOpen(false);
     setShapesOpen((open) => !open);
+  };
+
+  const toggleImage = () => {
+    setPopupKind(null);
+    setShapesOpen(false);
+    setImageOpen((open) => !open);
   };
 
   const handleAddPage = () => {
@@ -247,6 +262,17 @@ export function FloatingControlBar({
         )}
         style={{ zIndex: 'var(--sb-z-toolbar)' }}
       >
+        {!hidden && imageOpen && onAddImageFile && onPasteImage ? (
+          <div className="pointer-events-auto">
+            <ImagePopup
+              readOnly={readOnly}
+              onPickFile={onAddImageFile}
+              onPasteFromClipboard={onPasteImage}
+              onClose={() => setImageOpen(false)}
+            />
+          </div>
+        ) : null}
+
         {!hidden && shapesOpen && onAddShape ? (
           <div className="pointer-events-auto">
             <ShapesPopup
@@ -330,6 +356,15 @@ export function FloatingControlBar({
                 active={shapesOpen}
                 disabled={readOnly}
                 onClick={toggleShapes}
+              />
+            ) : null}
+            {onAddImageFile && onPasteImage ? (
+              <ToolButton
+                icon={<ImagePlus className="h-5 w-5" />}
+                label="Image"
+                active={imageOpen}
+                disabled={readOnly}
+                onClick={toggleImage}
               />
             ) : null}
             <ToolButton

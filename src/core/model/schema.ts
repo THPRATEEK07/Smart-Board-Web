@@ -50,12 +50,27 @@ export const shapeSchema = baseElementSchema.extend({
   angleDeg: z.number().finite().min(1).max(179).optional(),
 });
 
+export const imageElementSchema = baseElementSchema.extend({
+  type: z.literal('image'),
+  assetId: z.string().min(1),
+  width: z.number().finite().positive().max(10000),
+  height: z.number().finite().positive().max(10000),
+  alt: z.string().max(200).optional(),
+});
+
+export const backupAssetSchema = z.object({
+  id: z.string().min(1),
+  mimeType: z.string().min(1).max(100),
+  dataUrl: z.string().startsWith('data:image/'),
+});
+
 /**
  * Discriminated union schema matching BoardElement.
  */
 export const boardElementSchema = z.discriminatedUnion('type', [
   strokeSchema,
   shapeSchema,
+  imageElementSchema,
 ]);
 
 export const backgroundSchema = z.object({
@@ -82,6 +97,7 @@ export const projectSchema = z.object({
 export const projectDocumentSchema = z.object({
   project: projectSchema,
   slides: z.array(slideSchema).min(1),
+  assets: z.array(backupAssetSchema).optional(),
 });
 
 export type ParseResult<T> = { ok: true; data: T } | { ok: false; error: string };

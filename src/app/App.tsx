@@ -3,6 +3,7 @@ import { redoCurrentSlide, undoCurrentSlide } from '../core/history/historyStore
 import { readBackupFile } from '../core/persistence/backup';
 import { useAutosave } from '../core/persistence/useAutosave';
 import { useDocumentStore, useToolStore, type DeletedSlideInfo } from '../core/store';
+import { useImageDropAndPaste } from '../features/images/useImageDropAndPaste';
 import { usePresentationKeys } from '../features/present/usePresentationKeys';
 import { usePresentationMode } from '../features/present/usePresentationMode';
 import { PagesSidebar } from '../features/slides/PagesSidebar';
@@ -10,8 +11,9 @@ import { FloatingControlBar } from '../features/tools/FloatingControlBar';
 import { PropertiesPanel } from '../features/tools/PropertiesPanel';
 import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
 import { useLayoutMode } from '../shared/hooks/useLayoutMode';
-import { Sheet, Toast, type ToastTone } from '../shared/ui';
+import { Sheet, type ToastTone } from '../shared/ui';
 import { cn } from '../shared/utils/cn';
+import { AppNotifications } from './AppNotifications';
 import { SlideBoard } from './SlideBoard';
 import { StatusBanner } from './StatusBanner';
 import { TopBar } from './TopBar';
@@ -75,6 +77,28 @@ export function App() {
     },
     [autosave],
   );
+
+  const handleImageFile = useCallback(
+    async (file: File) => {
+      setOptionsSheetOpen(false);
+      setPagesSheetOpen(false);
+      setDeletedInfo(null);
+      const res = await actions.handleAddImageFile(file);
+      if (!res.ok) {
+        setNotice({ message: res.error, tone: 'danger' });
+      }
+    },
+    [actions],
+  );
+
+  const imageDrop = useImageDropAndPaste({
+    readOnly,
+    onImageFile: (file) => void handleImageFile(file),
+    onMessage: (message, tone) => {
+      setDeletedInfo(null);
+      setNotice({ message, tone });
+    },
+  });
 
   const handleExitPresentation = useCallback(() => {
     void presentation.exit();
@@ -140,7 +164,12 @@ export function App() {
         <StatusBanner status={autosave.status} onDownloadBackup={autosave.downloadBackup} />
       ) : null}
 
-      <main className="relative min-h-0 flex-1 overflow-hidden">
+      <main
+        className="relative min-h-0 flex-1 overflow-hidden"
+        onDragOver={imageDrop.handleDragOver}
+        onDragLeave={imageDrop.handleDragLeave}
+        onDrop={imageDrop.handleDrop}
+      >
         <SlideBoard
           slide={activeSlide}
           compact={isPhone}
@@ -154,6 +183,13 @@ export function App() {
           }}
           actions={actions}
         />
+        {imageDrop.isDraggingOver ? (
+          <div className="pointer-events-none fixed inset-0 flex items-center justify-center bg-accent-soft/75">
+            <p className="rounded-lg border-2 border-dashed border-accent bg-surface px-6 py-4 text-lg font-bold text-accent shadow-md">
+              Drop image to add it to this page
+            </p>
+          </div>
+        ) : null}
       </main>
 
       <FloatingControlBar
@@ -171,6 +207,8 @@ export function App() {
         onOpenMore={() => setOptionsSheetOpen(true)}
         onPaste={actions.selection.pasteClipboard}
         onAddShape={actions.handleAddShape}
+        onAddImageFile={(file) => void handleImageFile(file)}
+        onPasteImage={() => void imageDrop.pasteFromClipboardButton()}
         onExitPresent={handleExitPresentation}
       />
 
@@ -198,28 +236,21 @@ export function App() {
           backgroundColor={activeSlide.background.color}
           elementCount={activeSlide.elements.length}
           readOnly={readOnly}
-          onSaveCopy={autosave.downloadBackup}
+          onSaveCopy={() => void autosave.downloadBackup()}
           onOpenCopyFile={(file) => void handleOpenCopyFile(file)}
+          onAddImageFile={(file) => void handleImageFile(file)}
+          onPasteImage={() => void imageDrop.pasteFromClipboardButton()}
         />
       </Sheet>
 
-      {deletedInfo ? (
-        <Toast
-          message="Page deleted."
-          actionLabel="Undo"
-          onAction={() => {
-            if (!readOnly) restoreDeletedSlide(deletedInfo);
-            setDeletedInfo(null);
-          }}
-          onDismiss={() => setDeletedInfo(null)}
-        />
-      ) : notice ? (
-        <Toast
-          message={notice.message}
-          tone={notice.tone}
-          onDismiss={() => setNotice(null)}
-        />
-      ) : null}
+      <AppNotifications
+        deletedInfo={deletedInfo}
+        notice={notice}
+        readOnly={readOnly}
+        onUndoDelete={restoreDeletedSlide}
+        onDismissDeleted={() => setDeletedInfo(null)}
+        onDismissNotice={() => setNotice(null)}
+      />
     </div>
   );
 }

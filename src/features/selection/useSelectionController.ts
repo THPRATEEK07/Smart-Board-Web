@@ -163,9 +163,13 @@ export function useSelectionController({
         }
       }
 
-      // 4. Tap directly on an element (topmost first)
-      for (let i = slide.elements.length - 1; i >= 0; i -= 1) {
-        const el = slide.elements[i];
+      // 4. Tap directly on an element (strokes & shapes on top, images underneath)
+      const hitOrder = [
+        ...slide.elements.filter((el) => el.type === 'image'),
+        ...slide.elements.filter((el) => el.type !== 'image'),
+      ];
+      for (let i = hitOrder.length - 1; i >= 0; i -= 1) {
+        const el = hitOrder[i];
         if (!el) continue;
         if (hitTestElement(el, point, 16 / safeScale)) {
           selectOnly(el.id);

@@ -13,6 +13,10 @@ import {
   type DeletedSlideInfo,
 } from '../core/store';
 import { useSelectionController } from '../features/selection/useSelectionController';
+import {
+  createCenteredImageElement,
+  processImageFile,
+} from '../features/images/imageProcessor';
 import { createCenteredShape } from '../features/shapes/shapeDefaults';
 import {
   getContrastRatio,
@@ -208,11 +212,42 @@ export function useBoardActions({
     [activeSlideId, readOnly, selection],
   );
 
+  const handleAddImageFile = useCallback(
+    async (file: File): Promise<{ ok: true } | { ok: false; error: string }> => {
+      if (readOnly) {
+        return { ok: false, error: 'This board is view only right now.' };
+      }
+      const processed = await processImageFile(file);
+      if (!processed.ok) return processed;
+
+      const slide = useDocumentStore.getState().slidesById[activeSlideId];
+      if (!slide) return { ok: false, error: 'No page is open.' };
+
+      try {
+        const vp = useViewportStore.getState();
+        const imageEl = await createCenteredImageElement(processed.data, slide, vp);
+        commitSlideElementsChange(activeSlideId, (draft) => {
+          draft.unshift(imageEl);
+        });
+        useToolStore.getState().setActiveTool('select');
+        selection.selectOnly(imageEl.id);
+        return { ok: true };
+      } catch {
+        return {
+          ok: false,
+          error: 'Could not save that image on this device. Please try a smaller image.',
+        };
+      }
+    },
+    [activeSlideId, readOnly, selection],
+  );
+
   return {
     currentIndex,
     totalPages: slideIds.length,
     navigateByDelta,
     handleAddShape,
+    handleAddImageFile,
     handleDeleteSlide,
     liveLayerRef: drawing.liveLayerRef,
     onStagePointerDown,

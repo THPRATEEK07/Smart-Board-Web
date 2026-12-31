@@ -68,10 +68,13 @@ export function getElementBounds(element: BoardElement): RectBox {
         height: Math.max(12, maxY - minY + pad * 2),
       };
     }
-    case 'shape': {
+    case 'shape':
+    case 'image': {
       const pad =
-        Math.max(element.strokeWidth / 2, 6) *
-        Math.max(Math.abs(element.scaleX), Math.abs(element.scaleY));
+        element.type === 'shape'
+          ? Math.max(element.strokeWidth / 2, 6) *
+            Math.max(Math.abs(element.scaleX), Math.abs(element.scaleY))
+          : 0;
       const corners = [
         { x: 0, y: 0 },
         { x: element.width, y: 0 },
@@ -134,10 +137,11 @@ export function hitTestElement(
         extraRadius / Math.max(0.25, Math.min(Math.abs(element.scaleX), Math.abs(element.scaleY)));
       return doesStrokeHitPoint(element, localPoint, localExtra);
     }
-    case 'shape': {
+    case 'shape':
+    case 'image': {
       const localPoint = transformWorldToLocal(worldPoint, element);
       const pad = Math.max(
-        10,
+        element.type === 'image' ? 4 : 10,
         extraRadius /
           Math.max(0.25, Math.min(Math.abs(element.scaleX), Math.abs(element.scaleY))),
       );
@@ -201,6 +205,7 @@ export function doesElementIntersectLasso(
         isPointInPolygon(transformLocalToWorld(pt, element), polygon),
       );
     case 'shape':
+    case 'image':
       return (
         isPointInPolygon(transformLocalToWorld({ x: 0, y: 0 }, element), polygon) ||
         isPointInPolygon(

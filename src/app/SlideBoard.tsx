@@ -2,6 +2,7 @@ import { BoardStage } from '../core/canvas/BoardStage';
 import { StrokeShape } from '../core/canvas/StrokeShape';
 import { assertNever, type Slide } from '../core/model';
 import { useViewportStore } from '../core/store';
+import { ImageNode } from '../features/images/ImageNode';
 import { getSelectionBounds } from '../features/selection/selectionGeometry';
 import { SelectionMenu } from '../features/selection/SelectionMenu';
 import { SelectionOverlay } from '../features/selection/SelectionOverlay';
@@ -35,6 +36,12 @@ export function SlideBoard({
   const selectedElements = slide.elements.filter((el) => selectedSet.has(el.id));
   const selectionBounds = getSelectionBounds(selectedElements);
 
+  // Render images behind strokes & shapes so teachers can always write over images.
+  const orderedElements = [
+    ...slide.elements.filter((el) => el.type === 'image'),
+    ...slide.elements.filter((el) => el.type !== 'image'),
+  ];
+
   return (
     <>
       <BoardStage
@@ -56,8 +63,10 @@ export function SlideBoard({
             lassoPoints={actions.selection.lassoPoints}
           />
         }
-        committedChildren={slide.elements.map((element) => {
+        committedChildren={orderedElements.map((element) => {
           switch (element.type) {
+            case 'image':
+              return <ImageNode key={element.id} element={element} />;
             case 'stroke':
               return (
                 <StrokeShape

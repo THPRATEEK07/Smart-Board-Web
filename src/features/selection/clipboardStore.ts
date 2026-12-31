@@ -16,6 +16,7 @@ function deepCloneElement(el: BoardElement): BoardElement {
         points: el.points.map((pt) => ({ ...pt })),
       };
     case 'shape':
+    case 'image':
       return { ...el };
     default:
       return assertNever(el);

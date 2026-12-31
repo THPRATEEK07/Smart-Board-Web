@@ -7,8 +7,10 @@ export {
   createBlankSlide,
   createDefaultProject,
   type Background,
+  type BackupAsset,
   type BaseElement,
   type BoardElement,
+  type BoardImageElement,
   type Project,
   type ProjectDocument,
   type ShapeElement,
@@ -20,8 +22,10 @@ export {
 } from './types';
 export {
   backgroundSchema,
+  backupAssetSchema,
   baseElementSchema,
   boardElementSchema,
+  imageElementSchema,
   parseProjectDocument,
   projectDocumentSchema,
   projectSchema,

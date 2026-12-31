@@ -1,4 +1,5 @@
-import { Check, Trash2 } from 'lucide-react';
+import { Check, ClipboardPaste, ImagePlus, Trash2 } from 'lucide-react';
+import { useRef, type ChangeEvent } from 'react';
 import { commitSlideElementsChange } from '../../core/history/historyStore';
 import { useDocumentStore, useToolStore } from '../../core/store';
 import {
@@ -20,6 +21,8 @@ export interface PropertiesPanelProps {
   readOnly?: boolean;
   onSaveCopy?: () => void;
   onOpenCopyFile?: (file: File) => void;
+  onAddImageFile?: (file: File) => void;
+  onPasteImage?: () => void;
 }
 
 export function PropertiesPanel({
@@ -29,7 +32,10 @@ export function PropertiesPanel({
   readOnly = false,
   onSaveCopy,
   onOpenCopyFile,
+  onAddImageFile,
+  onPasteImage,
 }: PropertiesPanelProps) {
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const activeTool = useToolStore((state) => state.activeTool);
   const color = useToolStore((state) => state.color);
   const strokeWidth = useToolStore((state) => state.strokeWidth);
@@ -43,6 +49,14 @@ export function PropertiesPanel({
     setSlideBackground(slideId, nextBg);
     if (getContrastRatio(color, nextBg) < MIN_VISIBLE_CONTRAST_RATIO) {
       setColor(getReadableDefaultInk(nextBg));
+    }
+  };
+
+  const handleImagePick = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file && onAddImageFile) {
+      onAddImageFile(file);
     }
   };
 
@@ -190,6 +204,42 @@ export function PropertiesPanel({
           <span>Clear page</span>
         </Button>
       </div>
+
+      {onAddImageFile && onPasteImage ? (
+        <section
+          aria-label="Images"
+          className="flex flex-col gap-2 border-t border-border pt-4"
+        >
+          <h2 className="m-0 text-base font-bold text-ink">Image</h2>
+          <Button
+            variant="secondary"
+            disabled={readOnly}
+            onClick={() => imageInputRef.current?.click()}
+            className="w-full"
+          >
+            <ImagePlus className="h-5 w-5" aria-hidden="true" />
+            <span>Choose image</span>
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={readOnly}
+            onClick={onPasteImage}
+            className="w-full"
+          >
+            <ClipboardPaste className="h-5 w-5" aria-hidden="true" />
+            <span>Paste image</span>
+          </Button>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.png,.jpg,.jpeg,.webp,.gif,.svg"
+            aria-label="Choose image file"
+            data-testid="panel-image-file-input"
+            onChange={handleImagePick}
+            className="hidden"
+          />
+        </section>
+      ) : null}
 
       {onSaveCopy && onOpenCopyFile ? (
         <BackupActions

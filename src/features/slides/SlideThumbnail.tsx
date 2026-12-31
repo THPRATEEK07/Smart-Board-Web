@@ -1,7 +1,13 @@
 import { memo, useMemo } from 'react';
 import { getStrokeOutline, outlineToSvgPath } from '../../core/canvas/strokeGeometry';
-import { assertNever, type ShapeElement, type Slide } from '../../core/model';
+import {
+  assertNever,
+  type BoardImageElement,
+  type ShapeElement,
+  type Slide,
+} from '../../core/model';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
+import { ImageSvgThumbnail } from '../images/ImageSvgThumbnail';
 import { ShapeSvgThumbnail } from '../shapes/ShapeSvgThumbnail';
 
 export interface SlideThumbnailProps {
@@ -9,6 +15,11 @@ export interface SlideThumbnailProps {
 }
 
 type ThumbItem =
+  | {
+      kind: 'image';
+      id: string;
+      element: BoardImageElement;
+    }
   | {
       kind: 'stroke';
       id: string;
@@ -26,8 +37,14 @@ export const SlideThumbnail = memo(function SlideThumbnail({
   slide,
 }: SlideThumbnailProps) {
   const items = useMemo<ThumbItem[]>(() => {
-    return slide.elements.map((element) => {
+    const ordered = [
+      ...slide.elements.filter((el) => el.type === 'image'),
+      ...slide.elements.filter((el) => el.type !== 'image'),
+    ];
+    return ordered.map((element) => {
       switch (element.type) {
+        case 'image':
+          return { kind: 'image', id: element.id, element };
         case 'stroke': {
           const hasPressure = element.points.some((pt) => pt.pressure !== 0.5);
           const outline = getStrokeOutline(element.points, element.width, {
@@ -59,6 +76,9 @@ export const SlideThumbnail = memo(function SlideThumbnail({
       preserveAspectRatio="xMidYMid meet"
     >
       {items.map((item) => {
+        if (item.kind === 'image') {
+          return <ImageSvgThumbnail key={item.id} element={item.element} />;
+        }
         if (item.kind === 'stroke') {
           return item.d ? (
             <path key={item.id} d={item.d} fill={item.fill} opacity={item.opacity} />

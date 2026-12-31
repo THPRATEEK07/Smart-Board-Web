@@ -63,7 +63,9 @@ describe('PagesSidebar and SlideThumbnail', () => {
     expect(container.querySelector('path')).toHaveAttribute('fill', LIGHT_FALLBACK_INK);
 
     const firstElement = blackOnBlack.elements[0];
-    if (!firstElement) throw new Error('Expected sample stroke');
+    if (!firstElement || firstElement.type !== 'stroke') {
+      throw new Error('Expected sample stroke');
+    }
     const whiteOnWhite: Slide = {
       ...blackOnBlack,
       id: 's-white',

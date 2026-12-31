@@ -8,6 +8,11 @@ import {
   MIN_VISIBLE_CONTRAST_RATIO,
 } from '../../shared/tokens/contrast';
 import {
+  dataUrlToBlob,
+  exportAssetsForIds,
+  saveImageAsset,
+} from './assets';
+import {
   downloadBackupFile,
   loadLatestProjectDocument,
   requestPersistentStorage,
@@ -196,7 +201,7 @@ export function useAutosave() {
     };
   }, [flushNow]);
 
-  const downloadBackup = useCallback(() => {
+  const downloadBackup = useCallback(async () => {
     if (corruptedDataRef.current !== null) {
       downloadBackupFile(corruptedDataRef.current, 'smartboard-recovery.json');
       return;
@@ -205,12 +210,19 @@ export function useAutosave() {
     const slides = state.project.slideIds
       .map((id) => state.slidesById[id])
       .filter((slide) => slide !== undefined);
+    const assetIds: string[] = [];
+    for (const slide of slides) {
+      for (const el of slide.elements) {
+        if (el.type === 'image') assetIds.push(el.assetId);
+      }
+    }
+    const assets = assetIds.length > 0 ? await exportAssetsForIds(assetIds) : [];
     const safeName = state.project.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
     downloadBackupFile(
-      { project: state.project, slides },
+      { project: state.project, slides, ...(assets.length > 0 ? { assets } : {}) },
       `${safeName || 'smartboard'}-backup.json`,
     );
   }, []);
@@ -221,15 +233,26 @@ export function useAutosave() {
    */
   const openBackupCopy = useCallback(async (doc: ProjectDocument): Promise<boolean> => {
     if (isReadOnlyRef.current) return false;
-    useHistoryStore.getState().resetAllHistory();
-    useDocumentStore.getState().loadDocument(doc);
-    const firstSlide = doc.slides[0];
-    if (firstSlide) {
-      ensureReadableInkForSlide(firstSlide.background.color);
-    }
     setStatus('saving');
     try {
-      await saveFullDocument(doc);
+      // Save embedded image assets into IndexedDB BEFORE loading the document
+      // so ImageNode and SlideThumbnail immediately find every asset.
+      if (doc.assets && doc.assets.length > 0) {
+        for (const asset of doc.assets) {
+          const blob = await dataUrlToBlob(asset.dataUrl);
+          await saveImageAsset(blob, asset.mimeType, asset.id);
+        }
+      }
+      useHistoryStore.getState().resetAllHistory();
+      useDocumentStore.getState().loadDocument({
+        project: doc.project,
+        slides: doc.slides,
+      });
+      const firstSlide = doc.slides[0];
+      if (firstSlide) {
+        ensureReadableInkForSlide(firstSlide.background.color);
+      }
+      await saveFullDocument({ project: doc.project, slides: doc.slides });
       useDocumentStore.getState().markSaved(doc.project.slideIds, true);
       readyToSaveRef.current = true;
       setStatus('saved');

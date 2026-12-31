@@ -1,5 +1,6 @@
 import {
   parseProjectDocument,
+  type BackupAsset,
   type ParseResult,
   type ProjectDocument,
   type Slide,
@@ -10,7 +11,7 @@ export const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024;
 
 /**
  * Parses and validates an untrusted backup JSON string, returning a fresh
- * copy with new project/slide IDs so opening a backup never overwrites
+ * copy with new project/slide/asset IDs so opening a backup never overwrites
  * existing saved work.
  */
 export function parseBackupAsNewCopy(rawText: string): ParseResult<ProjectDocument> {
@@ -44,10 +45,17 @@ export function parseBackupAsNewCopy(rawText: string): ParseResult<ProjectDocume
 }
 
 /**
- * Assigns fresh IDs to the project and every page so the backup is stored
- * alongside existing work instead of overwriting it.
+ * Assigns fresh IDs to the project, every page, elements, and embedded assets
+ * so the backup is stored alongside existing work instead of overwriting it.
  */
 export function cloneAsNewProjectCopy(source: ProjectDocument): ProjectDocument {
+  const assetIdMap = new Map<string, string>();
+  const clonedAssets: BackupAsset[] = (source.assets ?? []).map((asset) => {
+    const newAssetId = createId();
+    assetIdMap.set(asset.id, newAssetId);
+    return { ...asset, id: newAssetId };
+  });
+
   const slideIdMap = new Map<string, string>();
   const clonedSlides: Slide[] = source.slides.map((slide) => {
     const newSlideId = createId();
@@ -55,7 +63,13 @@ export function cloneAsNewProjectCopy(source: ProjectDocument): ProjectDocument 
     return {
       ...slide,
       id: newSlideId,
-      elements: slide.elements.map((element) => ({ ...element, id: createId() })),
+      elements: slide.elements.map((element) => {
+        if (element.type === 'image') {
+          const remapped = assetIdMap.get(element.assetId) ?? element.assetId;
+          return { ...element, id: createId(), assetId: remapped };
+        }
+        return { ...element, id: createId() };
+      }),
     };
   });
 
@@ -75,17 +89,15 @@ export function cloneAsNewProjectCopy(source: ProjectDocument): ProjectDocument 
       updatedAt: Date.now(),
     },
     slides: clonedSlides,
+    ...(clonedAssets.length > 0 ? { assets: clonedAssets } : {}),
   };
 }
 
-export async function readBackupFile(
-  file: File,
-): Promise<ParseResult<ProjectDocument>> {
+export async function readBackupFile(file: File): Promise<ParseResult<ProjectDocument>> {
   if (file.size > MAX_BACKUP_FILE_BYTES) {
     return {
       ok: false,
-      error:
-        'That file is too large to open safely. Please pick a smaller backup file.',
+      error: 'That file is too large to open safely. Please pick a smaller backup file.',
     };
   }
 

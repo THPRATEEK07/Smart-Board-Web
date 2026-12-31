@@ -4,6 +4,7 @@ import { readBackupFile } from '../core/persistence/backup';
 import { useAutosave } from '../core/persistence/useAutosave';
 import { useDocumentStore, useToolStore, type DeletedSlideInfo } from '../core/store';
 import { useImageDropAndPaste } from '../features/images/useImageDropAndPaste';
+import { ExportDialog } from '../features/export/ExportDialog';
 import { importPdfToSlides, type PdfImportProgress } from '../features/pdf/pdfImporter';
 import { usePresentationKeys } from '../features/present/usePresentationKeys';
 import { usePresentationMode } from '../features/present/usePresentationMode';
@@ -31,7 +32,10 @@ export function App() {
   const isPhone = layout === 'phone';
   const activeSlideId = useDocumentStore((state) => state.activeSlideId);
   const projectId = useDocumentStore((state) => state.project.id);
-  const activeSlide = useDocumentStore((state) => state.slidesById[activeSlideId]);
+  const projectName = useDocumentStore((state) => state.project.name);
+  const slideIds = useDocumentStore((state) => state.project.slideIds);
+  const slidesById = useDocumentStore((state) => state.slidesById);
+  const activeSlide = slidesById[activeSlideId];
   const insertSlides = useDocumentStore((state) => state.insertSlides);
   const restoreDeletedSlide = useDocumentStore((state) => state.restoreDeletedSlide);
   const setActiveTool = useToolStore((state) => state.setActiveTool);
@@ -44,6 +48,7 @@ export function App() {
   const [pagesSheetOpen, setPagesSheetOpen] = useState(false);
   const [optionsSheetOpen, setOptionsSheetOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<PdfImportProgress | null>(null);
   const pdfAbortRef = useRef<AbortController | null>(null);
   const [deletedInfo, setDeletedInfo] = useState<DeletedSlideInfo | null>(null);
@@ -198,6 +203,7 @@ export function App() {
           saveStatus={autosave.status}
           onDownloadBackup={autosave.downloadBackup}
           onOpenProjects={() => setProjectsOpen(true)}
+          onOpenExport={() => setExportOpen(true)}
           onOpenPages={() => setPagesSheetOpen(true)}
           onOpenOptions={() => setOptionsSheetOpen(true)}
           onEnterPresent={() => {
@@ -291,6 +297,10 @@ export function App() {
             setOptionsSheetOpen(false);
             setProjectsOpen(true);
           }}
+          onOpenExport={() => {
+            setOptionsSheetOpen(false);
+            setExportOpen(true);
+          }}
           onSaveCopy={() => void autosave.downloadBackup()}
           onOpenCopyFile={(file) => void handleOpenCopyFile(file)}
           onAddImageFile={(file) => void handleImageFile(file)}
@@ -313,6 +323,18 @@ export function App() {
         }}
         onDuplicateCurrent={autosave.duplicateCurrentProject}
         onDeleteProject={autosave.deleteProjectById}
+      />
+
+      <ExportDialog
+        open={exportOpen}
+        projectName={projectName}
+        slides={slideIds.map((id) => slidesById[id]).filter((s) => s !== undefined)}
+        activeSlideId={activeSlideId}
+        onOpenChange={setExportOpen}
+        onMessage={(message, tone) => {
+          setDeletedInfo(null);
+          setNotice({ message, tone });
+        }}
       />
 
       {pdfProgress ? (

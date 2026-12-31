@@ -1,0 +1,121 @@
+import getStroke from 'perfect-freehand';
+import type { Stroke, StrokePoint } from '../model/types';
+import type { Point2D } from './coordinates';
+
+/**
+ * Generates an outline polygon in slide units using perfect-freehand.
+ * Returns empty array if there are no points.
+ */
+export function getStrokeOutline(
+  points: readonly StrokePoint[],
+  width: number,
+  options?: { simulatePressure?: boolean; last?: boolean },
+): number[][] {
+  if (points.length === 0) return [];
+
+  const first = points[0];
+  if (!first) return [];
+
+  // Single tap/dot: duplicate slightly so perfect-freehand emits a crisp dot.
+  const inputPoints =
+    points.length === 1
+      ? [
+          [first.x, first.y, first.pressure || 0.5],
+          [first.x + 0.01, first.y + 0.01, first.pressure || 0.5],
+        ]
+      : points.map((pt) => [pt.x, pt.y, pt.pressure]);
+
+  return getStroke(inputPoints, {
+    size: width,
+    thinning: 0.45,
+    smoothing: 0.5,
+    streamline: 0.5,
+    simulatePressure: options?.simulatePressure ?? false,
+    last: options?.last ?? true,
+    start: { taper: 0, cap: true },
+    end: { taper: 0, cap: true },
+  });
+}
+
+export function flattenOutline(outline: readonly number[][]): number[] {
+  const flat: number[] = [];
+  for (const pt of outline) {
+    const x = pt[0];
+    const y = pt[1];
+    if (x !== undefined && y !== undefined) {
+      flat.push(x, y);
+    }
+  }
+  return flat;
+}
+
+/**
+ * Converts a perfect-freehand outline polygon into a smooth SVG path string.
+ * Reused for crisp, lightweight page thumbnails and vector exports.
+ */
+export function outlineToSvgPath(outline: readonly number[][]): string {
+  if (outline.length === 0) return '';
+  const first = outline[0];
+  if (!first || first[0] === undefined || first[1] === undefined) return '';
+
+  const parts: string[] = [`M ${first[0].toFixed(1)} ${first[1].toFixed(1)} Q`];
+  for (let i = 0; i < outline.length; i += 1) {
+    const curr = outline[i];
+    const next = outline[(i + 1) % outline.length];
+    if (
+      !curr ||
+      !next ||
+      curr[0] === undefined ||
+      curr[1] === undefined ||
+      next[0] === undefined ||
+      next[1] === undefined
+    ) {
+      continue;
+    }
+    const midX = (curr[0] + next[0]) / 2;
+    const midY = (curr[1] + next[1]) / 2;
+    parts.push(`${curr[0].toFixed(1)} ${curr[1].toFixed(1)} ${midX.toFixed(1)} ${midY.toFixed(1)}`);
+  }
+  parts.push('Z');
+  return parts.join(' ');
+}
+
+function pointToSegmentDistance(point: Point2D, a: Point2D, b: Point2D): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(point.x - a.x, point.y - a.y);
+  const t = Math.max(
+    0,
+    Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lenSq),
+  );
+  return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+}
+
+/**
+ * Checks whether a point in slide units hits a committed stroke (whole-stroke eraser).
+ */
+export function doesStrokeHitPoint(
+  stroke: Stroke,
+  point: Point2D,
+  extraRadius = 12,
+): boolean {
+  const threshold = Math.max(stroke.width / 2, 4) + extraRadius;
+  const pts = stroke.points;
+  if (pts.length === 0) return false;
+
+  const first = pts[0];
+  if (pts.length === 1 && first) {
+    return Math.hypot(point.x - first.x, point.y - first.y) <= threshold;
+  }
+
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (!a || !b) continue;
+    if (pointToSegmentDistance(point, a, b) <= threshold) {
+      return true;
+    }
+  }
+  return false;
+}

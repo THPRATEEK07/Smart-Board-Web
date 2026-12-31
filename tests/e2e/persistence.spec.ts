@@ -82,7 +82,10 @@ test('reload restores drawn stroke, board name, and added page', async ({
 test('closing the tab mid-stroke keeps previously saved work intact', async ({
   context,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'Run multi-tab / mid-stroke once on desktop');
+  test.skip(
+    testInfo.project.name !== 'desktop',
+    'Run multi-tab / mid-stroke once on desktop',
+  );
 
   const tab1 = await context.newPage();
   await tab1.goto('/');
@@ -107,7 +110,9 @@ test('closing the tab mid-stroke keeps previously saved work intact', async ({
   // Begin a second stroke WITHOUT releasing mouse (mid-stroke close)
   await tab1.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.6);
   await tab1.mouse.down();
-  await tab1.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, { steps: 5 });
+  await tab1.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, {
+    steps: 5,
+  });
   await tab1.close();
 
   const tab2 = await context.newPage();
@@ -124,7 +129,10 @@ test('closing the tab mid-stroke keeps previously saved work intact', async ({
 test('opening a second tab on the same project opens it view only', async ({
   context,
 }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'Run two-tab lock test once on desktop');
+  test.skip(
+    testInfo.project.name !== 'desktop',
+    'Run two-tab lock test once on desktop',
+  );
 
   const tab1 = await context.newPage();
   await tab1.goto('/');

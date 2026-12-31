@@ -64,7 +64,8 @@ export function getVisibleInkSwatches(
   swatches: readonly InkSwatch[] = INK_SWATCHES,
 ): InkSwatch[] {
   return swatches.filter(
-    (swatch) => getContrastRatio(swatch.hex, backgroundColor) >= MIN_VISIBLE_CONTRAST_RATIO,
+    (swatch) =>
+      getContrastRatio(swatch.hex, backgroundColor) >= MIN_VISIBLE_CONTRAST_RATIO,
   );
 }
 

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDocumentStore, useToolStore } from '../store';
-import { getContrastRatio, getReadableDefaultInk, MIN_VISIBLE_CONTRAST_RATIO } from '../../shared/tokens/contrast';
+import {
+  getContrastRatio,
+  getReadableDefaultInk,
+  MIN_VISIBLE_CONTRAST_RATIO,
+} from '../../shared/tokens/contrast';
 import {
   downloadBackupFile,
   loadLatestProjectDocument,
@@ -10,7 +14,8 @@ import {
 } from './db';
 import { acquireTabLock } from './tabLock';
 
-export type SaveStatus = 'loading' | 'saved' | 'saving' | 'error' | 'corrupted' | 'readonly';
+export type SaveStatus =
+  'loading' | 'saved' | 'saving' | 'error' | 'corrupted' | 'readonly';
 
 const AUTOSAVE_DEBOUNCE_MS = 1000;
 

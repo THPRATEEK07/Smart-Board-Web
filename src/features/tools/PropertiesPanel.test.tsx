@@ -1,17 +1,27 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { commitSlideElementsChange, useHistoryStore } from '../../core/history/historyStore';
+import {
+  commitSlideElementsChange,
+  useHistoryStore,
+} from '../../core/history/historyStore';
 import { createDefaultProject } from '../../core/model';
 import { useDocumentStore, useToolStore } from '../../core/store';
-import { DARK_FALLBACK_INK as DEFAULT_INK_COLOR, LIGHT_FALLBACK_INK } from '../../shared/tokens/contrast';
+import {
+  DARK_FALLBACK_INK as DEFAULT_INK_COLOR,
+  LIGHT_FALLBACK_INK,
+} from '../../shared/tokens/contrast';
 import { PropertiesPanel } from './PropertiesPanel';
 
 describe('PropertiesPanel', () => {
   beforeEach(() => {
     useDocumentStore.getState().loadDocument(createDefaultProject('Props test'));
     useHistoryStore.getState().resetAllHistory();
-    useToolStore.setState({ activeTool: 'pen', color: DEFAULT_INK_COLOR, strokeWidth: 12 });
+    useToolStore.setState({
+      activeTool: 'pen',
+      color: DEFAULT_INK_COLOR,
+      strokeWidth: 12,
+    });
   });
 
   it('hides matching swatches and switches default ink on background change', async () => {

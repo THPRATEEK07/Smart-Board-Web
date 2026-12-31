@@ -16,6 +16,7 @@ import { ZoomControls } from './ZoomControls';
 export interface BoardStageProps {
   slide: Slide;
   compact?: boolean;
+  fitVersion?: number;
   onResetPanels?: () => void;
   committedChildren?: React.ReactNode;
   liveLayerRef?: React.RefObject<Konva.Layer | null>;
@@ -58,6 +59,7 @@ function getTwoPointerInfo(pointers: Map<number, Point2D>): PinchState | null {
 export function BoardStage({
   slide,
   compact = false,
+  fitVersion = 0,
   onResetPanels,
   committedChildren,
   liveLayerRef,
@@ -112,12 +114,25 @@ export function BoardStage({
     return () => observer.disconnect();
   }, [fitToContainer, slide.width, slide.height]);
 
+  useEffect(() => {
+    if (fitVersion > 0 && size.width > 0 && size.height > 0) {
+      fitToContainer(size.width, size.height, slide.width, slide.height);
+    }
+  }, [fitToContainer, fitVersion, size.height, size.width, slide.height, slide.width]);
+
   const handleResetScreen = useCallback(() => {
     if (size.width > 0 && size.height > 0) {
       fitToContainer(size.width, size.height, slide.width, slide.height);
     }
     onResetPanels?.();
-  }, [fitToContainer, onResetPanels, size.height, size.width, slide.height, slide.width]);
+  }, [
+    fitToContainer,
+    onResetPanels,
+    size.height,
+    size.width,
+    slide.height,
+    slide.width,
+  ]);
 
   const handleZoomStep = useCallback(
     (factor: number) => {
@@ -175,7 +190,10 @@ export function BoardStage({
     const rect = el.getBoundingClientRect();
     const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
 
-    if (event.pointerType === 'touch' && activeTouchPointersRef.current.has(event.pointerId)) {
+    if (
+      event.pointerType === 'touch' &&
+      activeTouchPointersRef.current.has(event.pointerId)
+    ) {
       activeTouchPointersRef.current.set(event.pointerId, point);
       if (isPinchingRef.current) {
         const nextPinch = getTwoPointerInfo(activeTouchPointersRef.current);
@@ -204,7 +222,10 @@ export function BoardStage({
     onStagePointerMove?.(event, rect);
   };
 
-  const finishPointer = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+  const finishPointer = (
+    event: ReactPointerEvent<HTMLDivElement>,
+    cancelled: boolean,
+  ) => {
     const el = containerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -234,9 +255,7 @@ export function BoardStage({
   };
 
   const cursorClass =
-    activeTool === 'hand'
-      ? 'cursor-grab active:cursor-grabbing'
-      : 'cursor-crosshair';
+    activeTool === 'hand' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair';
 
   return (
     <div className="relative h-full w-full overflow-hidden">

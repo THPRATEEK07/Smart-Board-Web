@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('renders the right layout mode with no console errors', async ({ page }, testInfo) => {
+test('renders the right layout mode with no console errors', async ({
+  page,
+}, testInfo) => {
   const errors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
@@ -20,5 +22,8 @@ test('renders the right layout mode with no console errors', async ({ page }, te
 
   const root = page.locator('[data-layout]');
   await expect(root).toHaveAttribute('data-layout', testInfo.project.name);
+  if (testInfo.project.name === 'phone') {
+    await page.screenshot({ path: 'test-results/phone-layout.png' });
+  }
   expect(errors).toEqual([]);
 });

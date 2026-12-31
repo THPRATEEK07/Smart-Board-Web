@@ -117,7 +117,9 @@ export function AppShell({
             <Button
               variant="ghost"
               aria-expanded={desktopPropsOpen}
-              aria-label={desktopPropsOpen ? 'Hide options panel' : 'Show options panel'}
+              aria-label={
+                desktopPropsOpen ? 'Hide options panel' : 'Show options panel'
+              }
               onClick={() => setDesktopPropsOpen((open) => !open)}
               className="px-2"
             >

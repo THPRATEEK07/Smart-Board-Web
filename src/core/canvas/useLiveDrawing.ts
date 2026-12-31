@@ -1,5 +1,10 @@
 import Konva from 'konva';
-import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
 import { createId } from '../../shared/utils/id';
 import {
@@ -75,9 +80,11 @@ export function useLiveDrawing({
   const hasRealPressureRef = useRef(false);
   const liveLineRef = useRef<Konva.Line | null>(null);
   const rafIdRef = useRef<number | null>(null);
-  const strokeMetaRef = useRef<{ color: string; width: number; opacity: number } | null>(
-    null,
-  );
+  const strokeMetaRef = useRef<{
+    color: string;
+    width: number;
+    opacity: number;
+  } | null>(null);
 
   const clearLiveLayer = useCallback(() => {
     if (rafIdRef.current !== null) {
@@ -229,7 +236,10 @@ export function useLiveDrawing({
 
       if (!meta || rawPoints.length === 0) return;
 
-      const simplified = simplifyStrokePoints(rawPoints, STROKE_SIMPLIFICATION_TOLERANCE);
+      const simplified = simplifyStrokePoints(
+        rawPoints,
+        STROKE_SIMPLIFICATION_TOLERANCE,
+      );
       const stroke: Stroke = {
         id: createId(),
         type: 'stroke',

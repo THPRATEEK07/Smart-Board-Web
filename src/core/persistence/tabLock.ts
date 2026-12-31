@@ -107,19 +107,26 @@ export function acquireTabLock(
     }
   }
 
-  return {
-    release: () => {
-      if (disposed) return;
-      disposed = true;
-      if (holdsWebLock) {
-        channel?.postMessage({
-          type: 'owner-released',
-          senderId,
-        } satisfies LockMessage);
-      }
-      releaseWebLock?.();
-      releaseWebLock = null;
-      channel?.close();
-    },
+  const release = () => {
+    if (disposed) return;
+    disposed = true;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', release);
+    }
+    if (holdsWebLock) {
+      channel?.postMessage({
+        type: 'owner-released',
+        senderId,
+      } satisfies LockMessage);
+    }
+    releaseWebLock?.();
+    releaseWebLock = null;
+    channel?.close();
   };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', release);
+  }
+
+  return { release };
 }

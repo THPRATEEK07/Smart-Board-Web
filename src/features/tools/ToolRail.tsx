@@ -7,7 +7,10 @@ export interface ToolRailProps {
   readOnly?: boolean;
 }
 
-export function ToolRail({ orientation = 'vertical', readOnly = false }: ToolRailProps) {
+export function ToolRail({
+  orientation = 'vertical',
+  readOnly = false,
+}: ToolRailProps) {
   const activeTool = useToolStore((state) => state.activeTool);
   const setActiveTool = useToolStore((state) => state.setActiveTool);
 

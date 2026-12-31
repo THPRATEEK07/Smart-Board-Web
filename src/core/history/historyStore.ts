@@ -122,7 +122,10 @@ export function recordElementsSnapshotEntry(
   nextElements: BoardElement[],
 ): void {
   if (previousElements === nextElements) return;
-  const [, patches, inversePatches] = produceWithPatches(previousElements, () => nextElements);
+  const [, patches, inversePatches] = produceWithPatches(
+    previousElements,
+    () => nextElements,
+  );
   useHistoryStore.getState().pushEntry(slideId, { patches, inversePatches });
 }
 

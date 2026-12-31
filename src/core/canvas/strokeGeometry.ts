@@ -74,7 +74,9 @@ export function outlineToSvgPath(outline: readonly number[][]): string {
     }
     const midX = (curr[0] + next[0]) / 2;
     const midY = (curr[1] + next[1]) / 2;
-    parts.push(`${curr[0].toFixed(1)} ${curr[1].toFixed(1)} ${midX.toFixed(1)} ${midY.toFixed(1)}`);
+    parts.push(
+      `${curr[0].toFixed(1)} ${curr[1].toFixed(1)} ${midX.toFixed(1)} ${midY.toFixed(1)}`,
+    );
   }
   parts.push('Z');
   return parts.join(' ');

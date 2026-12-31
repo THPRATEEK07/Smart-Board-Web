@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { doesStrokeHitPoint } from '../core/canvas/strokeGeometry';
 import { useLiveDrawing } from '../core/canvas/useLiveDrawing';
 import {
@@ -6,7 +6,12 @@ import {
   recordElementsSnapshotEntry,
 } from '../core/history/historyStore';
 import type { BoardElement, Stroke } from '../core/model';
-import { useDocumentStore, useToolStore, type DeletedSlideInfo } from '../core/store';
+import {
+  useDocumentStore,
+  useToolStore,
+  type DeletedSlideInfo,
+} from '../core/store';
+import { useSelectionController } from '../features/selection/useSelectionController';
 import {
   getContrastRatio,
   getReadableDefaultInk,
@@ -31,6 +36,15 @@ export function useBoardActions({
   const slidesById = useDocumentStore((state) => state.slidesById);
   const setActiveSlide = useDocumentStore((state) => state.setActiveSlide);
   const deleteSlide = useDocumentStore((state) => state.deleteSlide);
+  const activeTool = useToolStore((state) => state.activeTool);
+
+  const selection = useSelectionController({ slideId: activeSlideId, readOnly });
+  const { clearSelection } = selection;
+
+  // Clear selection when switching pages or switching away from Select tool.
+  useEffect(() => {
+    clearSelection();
+  }, [activeSlideId, activeTool, clearSelection]);
 
   // Batch multiple erased strokes in a single drag into one undo step.
   const eraseSnapshotRef = useRef<{ slideId: string; before: BoardElement[] } | null>(
@@ -119,11 +133,60 @@ export function useBoardActions({
     onEraseEnd: handleEraseEnd,
   });
 
+  const onStagePointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>, rect: DOMRect) => {
+      if (useToolStore.getState().activeTool === 'select') {
+        selection.handlePointerDown(e, rect);
+      } else {
+        drawing.handlePointerDown(e, rect);
+      }
+    },
+    [drawing, selection],
+  );
+
+  const onStagePointerMove = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>, rect: DOMRect) => {
+      if (useToolStore.getState().activeTool === 'select') {
+        selection.handlePointerMove(e, rect);
+      } else {
+        drawing.handlePointerMove(e, rect);
+      }
+    },
+    [drawing, selection],
+  );
+
+  const onStagePointerUp = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>, rect: DOMRect) => {
+      if (useToolStore.getState().activeTool === 'select') {
+        selection.handlePointerUp(e, rect);
+      } else {
+        drawing.handlePointerUp(e, rect);
+      }
+    },
+    [drawing, selection],
+  );
+
+  const onStagePointerCancel = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>, rect?: DOMRect) => {
+      if (useToolStore.getState().activeTool === 'select' && rect) {
+        selection.handlePointerCancel(e, rect);
+      } else {
+        drawing.handlePointerCancel();
+      }
+    },
+    [drawing, selection],
+  );
+
   return {
     currentIndex,
     totalPages: slideIds.length,
     navigateByDelta,
     handleDeleteSlide,
-    drawing,
+    liveLayerRef: drawing.liveLayerRef,
+    onStagePointerDown,
+    onStagePointerMove,
+    onStagePointerUp,
+    onStagePointerCancel,
+    selection,
   };
 }

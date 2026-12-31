@@ -7,6 +7,7 @@ import {
   Hand,
   Minimize2,
   MoreHorizontal,
+  MousePointer2,
   Pen,
   Plus,
   Redo2,
@@ -44,6 +45,7 @@ export interface FloatingControlBarProps {
   onPrevPage: () => void;
   onNextPage: () => void;
   onOpenMore?: () => void;
+  onPaste?: () => void;
   onExitPresent?: () => void;
 }
 
@@ -60,6 +62,7 @@ export function FloatingControlBar({
   onPrevPage,
   onNextPage,
   onOpenMore,
+  onPaste,
   onExitPresent,
 }: FloatingControlBarProps) {
   const activeTool = useToolStore((state) => state.activeTool);
@@ -76,7 +79,7 @@ export function FloatingControlBar({
   const [hidden, setHidden] = useState(false);
   const [popupKind, setPopupKind] = useState<ToolPopupKind | null>(null);
 
-  const handleToolClick = (tool: 'pen' | 'eraser') => {
+  const handleToolClick = (tool: 'pen' | 'eraser' | 'select') => {
     if (activeTool === tool) {
       setPopupKind((curr) => (curr === tool ? null : tool));
     } else {
@@ -129,6 +132,7 @@ export function FloatingControlBar({
                 backgroundColor={backgroundColor}
                 elementCount={elementCount}
                 readOnly={readOnly}
+                onPaste={onPaste}
                 onClose={() => setPopupKind(null)}
               />
             </div>
@@ -154,10 +158,11 @@ export function FloatingControlBar({
               onClick={() => handleToolClick('eraser')}
             />
             <ToolButton
-              icon={<Plus className="h-5 w-5" />}
-              label="Add"
+              icon={<MousePointer2 className="h-5 w-5" />}
+              label="Select"
+              active={activeTool === 'select'}
               disabled={readOnly}
-              onClick={handleAddPage}
+              onClick={() => handleToolClick('select')}
             />
             <ToolButton
               icon={<Hand className="h-5 w-5" />}
@@ -218,6 +223,7 @@ export function FloatingControlBar({
               backgroundColor={backgroundColor}
               elementCount={elementCount}
               readOnly={readOnly}
+              onPaste={onPaste}
               onClose={() => setPopupKind(null)}
             />
           </div>
@@ -268,6 +274,13 @@ export function FloatingControlBar({
               active={activeTool === 'eraser'}
               disabled={readOnly}
               onClick={() => handleToolClick('eraser')}
+            />
+            <ToolButton
+              icon={<MousePointer2 className="h-5 w-5" />}
+              label="Select"
+              active={activeTool === 'select'}
+              disabled={readOnly}
+              onClick={() => handleToolClick('select')}
             />
             <ToolButton
               icon={<Plus className="h-5 w-5" />}

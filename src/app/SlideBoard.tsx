@@ -1,15 +1,20 @@
 import { BoardStage } from '../core/canvas/BoardStage';
 import { StrokeShape } from '../core/canvas/StrokeShape';
-import type { useLiveDrawing } from '../core/canvas/useLiveDrawing';
 import { assertNever, type Slide } from '../core/model';
+import { useViewportStore } from '../core/store';
+import { getSelectionBounds } from '../features/selection/selectionGeometry';
+import { SelectionMenu } from '../features/selection/SelectionMenu';
+import { SelectionOverlay } from '../features/selection/SelectionOverlay';
+import type { useBoardActions } from './useBoardActions';
 
 export interface SlideBoardProps {
   slide: Slide;
   compact: boolean;
   fitVersion: number;
   showZoomControls: boolean;
+  readOnly: boolean;
   onResetPanels: () => void;
-  drawing: ReturnType<typeof useLiveDrawing>;
+  actions: ReturnType<typeof useBoardActions>;
 }
 
 export function SlideBoard({
@@ -17,35 +22,67 @@ export function SlideBoard({
   compact,
   fitVersion,
   showZoomControls,
+  readOnly,
   onResetPanels,
-  drawing,
+  actions,
 }: SlideBoardProps) {
+  const scale = useViewportStore((state) => state.scale);
+  const offsetX = useViewportStore((state) => state.offsetX);
+  const offsetY = useViewportStore((state) => state.offsetY);
+
+  const selectedSet = new Set(actions.selection.selectedIds);
+  const selectedElements = slide.elements.filter((el) => selectedSet.has(el.id));
+  const selectionBounds = getSelectionBounds(selectedElements);
+
   return (
-    <BoardStage
-      slide={slide}
-      compact={compact}
-      fitVersion={fitVersion}
-      showZoomControls={showZoomControls}
-      onResetPanels={onResetPanels}
-      liveLayerRef={drawing.liveLayerRef}
-      onStagePointerDown={drawing.handlePointerDown}
-      onStagePointerMove={drawing.handlePointerMove}
-      onStagePointerUp={drawing.handlePointerUp}
-      onStagePointerCancel={drawing.handlePointerCancel}
-      committedChildren={slide.elements.map((element) => {
-        switch (element.type) {
-          case 'stroke':
-            return (
-              <StrokeShape
-                key={element.id}
-                stroke={element}
-                backgroundColor={slide.background.color}
-              />
-            );
-          default:
-            return assertNever(element.type);
+    <>
+      <BoardStage
+        slide={slide}
+        compact={compact}
+        fitVersion={fitVersion}
+        showZoomControls={showZoomControls}
+        onResetPanels={onResetPanels}
+        liveLayerRef={actions.liveLayerRef}
+        onStagePointerDown={actions.onStagePointerDown}
+        onStagePointerMove={actions.onStagePointerMove}
+        onStagePointerUp={actions.onStagePointerUp}
+        onStagePointerCancel={actions.onStagePointerCancel}
+        selectionChildren={
+          <SelectionOverlay
+            bounds={selectionBounds}
+            scale={scale}
+            marqueeRect={actions.selection.marqueeRect}
+            lassoPoints={actions.selection.lassoPoints}
+          />
         }
-      })}
-    />
+        committedChildren={slide.elements.map((element) => {
+          switch (element.type) {
+            case 'stroke':
+              return (
+                <StrokeShape
+                  key={element.id}
+                  stroke={element}
+                  backgroundColor={slide.background.color}
+                />
+              );
+            default:
+              return assertNever(element.type);
+          }
+        })}
+      />
+
+      {selectionBounds ? (
+        <SelectionMenu
+          bounds={selectionBounds}
+          viewport={{ scale, offsetX, offsetY }}
+          hasClipboard={actions.selection.hasClipboard}
+          readOnly={readOnly}
+          onCopy={actions.selection.copySelected}
+          onPaste={actions.selection.pasteClipboard}
+          onDuplicate={actions.selection.duplicateSelected}
+          onDelete={actions.selection.deleteSelected}
+        />
+      ) : null}
+    </>
   );
 }

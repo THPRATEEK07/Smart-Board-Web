@@ -19,6 +19,7 @@ export interface BoardStageProps {
   fitVersion?: number;
   onResetPanels?: () => void;
   committedChildren?: React.ReactNode;
+  selectionChildren?: React.ReactNode;
   liveLayerRef?: React.RefObject<Konva.Layer | null>;
   onStagePointerDown?: (
     event: ReactPointerEvent<HTMLDivElement>,
@@ -32,7 +33,10 @@ export interface BoardStageProps {
     event: ReactPointerEvent<HTMLDivElement>,
     containerRect: DOMRect,
   ) => void;
-  onStagePointerCancel?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onStagePointerCancel?: (
+    event: ReactPointerEvent<HTMLDivElement>,
+    containerRect?: DOMRect,
+  ) => void;
   showZoomControls?: boolean;
 }
 
@@ -62,6 +66,7 @@ export function BoardStage({
   fitVersion = 0,
   onResetPanels,
   committedChildren,
+  selectionChildren,
   liveLayerRef,
   onStagePointerDown,
   onStagePointerMove,
@@ -248,14 +253,18 @@ export function BoardStage({
     }
 
     if (cancelled) {
-      onStagePointerCancel?.(event);
+      onStagePointerCancel?.(event, rect);
     } else {
       onStagePointerUp?.(event, rect);
     }
   };
 
   const cursorClass =
-    activeTool === 'hand' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair';
+    activeTool === 'hand'
+      ? 'cursor-grab active:cursor-grabbing'
+      : activeTool === 'select'
+        ? 'cursor-default'
+        : 'cursor-crosshair';
 
   return (
     <div className="relative h-full w-full overflow-hidden">
@@ -310,8 +319,8 @@ export function BoardStage({
               {committedChildren}
             </Layer>
 
-            {/* Layer 3: Selection overlay (reserved for Phase 3) */}
-            <Layer listening={false} />
+            {/* Layer 3: Selection overlay */}
+            <Layer listening={false}>{selectionChildren}</Layer>
 
             {/* Layer 4: Live / laser layer drawn imperatively outside React state */}
             <Layer

@@ -1,0 +1,81 @@
+import { Menu, Play } from 'lucide-react';
+import { SaveStatusIndicator } from '../core/persistence/SaveStatus';
+import type { SaveStatus } from '../core/persistence/useAutosave';
+import { UndoRedoButtons } from '../features/tools/UndoRedoButtons';
+import { Button } from '../shared/ui';
+import { ProjectTitleInput } from './ProjectTitleInput';
+
+export interface TopBarProps {
+  isPhone: boolean;
+  activeSlideId: string;
+  readOnly: boolean;
+  saveStatus: SaveStatus;
+  onDownloadBackup: () => void;
+  onOpenPages: () => void;
+  onOpenOptions: () => void;
+  onEnterPresent: () => void;
+}
+
+export function TopBar({
+  isPhone,
+  activeSlideId,
+  readOnly,
+  saveStatus,
+  onDownloadBackup,
+  onOpenPages,
+  onOpenOptions,
+  onEnterPresent,
+}: TopBarProps) {
+  return (
+    <header
+      className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 pt-[env(safe-area-inset-top)]"
+      style={{ zIndex: 'var(--sb-z-topbar)' }}
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        {isPhone ? (
+          <>
+            <Button
+              variant="ghost"
+              aria-label="Pages"
+              onClick={onOpenPages}
+              className="px-3"
+            >
+              <span>Pages</span>
+            </Button>
+            <UndoRedoButtons slideId={activeSlideId} compact readOnly={readOnly} />
+          </>
+        ) : (
+          <ProjectTitleInput readOnly={readOnly} />
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        <SaveStatusIndicator
+          status={saveStatus}
+          compact={isPhone}
+          onDownloadBackup={onDownloadBackup}
+        />
+        <Button
+          variant="primary"
+          aria-label="Present"
+          onClick={onEnterPresent}
+          className="px-3"
+        >
+          <Play className="h-5 w-5" aria-hidden="true" />
+          {isPhone ? null : <span>Present</span>}
+        </Button>
+        {!isPhone ? (
+          <Button
+            variant="ghost"
+            aria-label="Options"
+            onClick={onOpenOptions}
+            className="px-3"
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+            <span>Options</span>
+          </Button>
+        ) : null}
+      </div>
+    </header>
+  );
+}

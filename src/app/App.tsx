@@ -1,8 +1,6 @@
-import { Menu, Play } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { redoCurrentSlide, undoCurrentSlide } from '../core/history/historyStore';
 import { readBackupFile } from '../core/persistence/backup';
-import { SaveStatusIndicator } from '../core/persistence/SaveStatus';
 import { useAutosave } from '../core/persistence/useAutosave';
 import { useDocumentStore, useToolStore, type DeletedSlideInfo } from '../core/store';
 import { usePresentationKeys } from '../features/present/usePresentationKeys';
@@ -10,14 +8,13 @@ import { usePresentationMode } from '../features/present/usePresentationMode';
 import { PagesSidebar } from '../features/slides/PagesSidebar';
 import { FloatingControlBar } from '../features/tools/FloatingControlBar';
 import { PropertiesPanel } from '../features/tools/PropertiesPanel';
-import { UndoRedoButtons } from '../features/tools/UndoRedoButtons';
 import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
 import { useLayoutMode } from '../shared/hooks/useLayoutMode';
-import { Button, Sheet, Toast, type ToastTone } from '../shared/ui';
+import { Sheet, Toast, type ToastTone } from '../shared/ui';
 import { cn } from '../shared/utils/cn';
-import { ProjectTitleInput } from './ProjectTitleInput';
 import { SlideBoard } from './SlideBoard';
 import { StatusBanner } from './StatusBanner';
+import { TopBar } from './TopBar';
 import { useBoardActions } from './useBoardActions';
 
 interface NoticeState {
@@ -98,6 +95,10 @@ export function App() {
     },
     onUndo: readOnly ? undefined : () => undoCurrentSlide(activeSlideId),
     onRedo: readOnly ? undefined : () => redoCurrentSlide(activeSlideId),
+    onCopy: actions.selection.copySelected,
+    onPaste: readOnly ? undefined : actions.selection.pasteClipboard,
+    onDuplicate: readOnly ? undefined : actions.selection.duplicateSelected,
+    onDeleteSelection: readOnly ? undefined : actions.selection.deleteSelected,
   });
 
   if (!activeSlide) {
@@ -118,61 +119,21 @@ export function App() {
       )}
     >
       {!presentation.isPresenting ? (
-        <header
-          className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 pt-[env(safe-area-inset-top)]"
-          style={{ zIndex: 'var(--sb-z-topbar)' }}
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            {isPhone ? (
-              <>
-                <Button
-                  variant="ghost"
-                  aria-label="Pages"
-                  onClick={() => setPagesSheetOpen(true)}
-                  className="px-3"
-                >
-                  <span>Pages</span>
-                </Button>
-                <UndoRedoButtons slideId={activeSlideId} compact readOnly={readOnly} />
-              </>
-            ) : (
-              <ProjectTitleInput readOnly={readOnly} />
-            )}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <SaveStatusIndicator
-              status={autosave.status}
-              compact={isPhone}
-              onDownloadBackup={autosave.downloadBackup}
-            />
-            <Button
-              variant="primary"
-              aria-label="Present"
-              onClick={() => {
-                setPagesSheetOpen(false);
-                setOptionsSheetOpen(false);
-                void presentation.enter();
-                setFitVersion((v) => v + 1);
-              }}
-              className="px-3"
-            >
-              <Play className="h-5 w-5" aria-hidden="true" />
-              {isPhone ? null : <span>Present</span>}
-            </Button>
-            {!isPhone ? (
-              <Button
-                variant="ghost"
-                aria-label="Options"
-                onClick={() => setOptionsSheetOpen(true)}
-                className="px-3"
-              >
-                <Menu className="h-5 w-5" aria-hidden="true" />
-                <span>Options</span>
-              </Button>
-            ) : null}
-          </div>
-        </header>
+        <TopBar
+          isPhone={isPhone}
+          activeSlideId={activeSlideId}
+          readOnly={readOnly}
+          saveStatus={autosave.status}
+          onDownloadBackup={autosave.downloadBackup}
+          onOpenPages={() => setPagesSheetOpen(true)}
+          onOpenOptions={() => setOptionsSheetOpen(true)}
+          onEnterPresent={() => {
+            setPagesSheetOpen(false);
+            setOptionsSheetOpen(false);
+            void presentation.enter();
+            setFitVersion((v) => v + 1);
+          }}
+        />
       ) : null}
 
       {!presentation.isPresenting ? (
@@ -185,12 +146,13 @@ export function App() {
           compact={isPhone}
           fitVersion={fitVersion}
           showZoomControls={!presentation.isPresenting}
+          readOnly={readOnly}
           onResetPanels={() => {
             setPagesSheetOpen(false);
             setOptionsSheetOpen(false);
             setFitVersion((v) => v + 1);
           }}
-          drawing={actions.drawing}
+          actions={actions}
         />
       </main>
 
@@ -207,6 +169,7 @@ export function App() {
         onPrevPage={() => actions.navigateByDelta(-1)}
         onNextPage={() => actions.navigateByDelta(1)}
         onOpenMore={() => setOptionsSheetOpen(true)}
+        onPaste={actions.selection.pasteClipboard}
         onExitPresent={handleExitPresentation}
       />
 

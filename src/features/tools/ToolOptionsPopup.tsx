@@ -1,7 +1,8 @@
-import { Check, Trash2 } from 'lucide-react';
+import { Check, ClipboardPaste, Lasso, SquareDashed, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { commitSlideElementsChange } from '../../core/history/historyStore';
 import { useDocumentStore, useToolStore } from '../../core/store';
+import { useClipboardStore } from '../selection/clipboardStore';
 import {
   getContrastRatio,
   getReadableDefaultInk,
@@ -13,7 +14,7 @@ import { BOARD_BACKGROUNDS, THICKNESS_PRESETS } from '../../shared/tokens/palett
 import { Button } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
 
-export type ToolPopupKind = 'pen' | 'eraser';
+export type ToolPopupKind = 'pen' | 'eraser' | 'select';
 
 export interface ToolOptionsPopupProps {
   kind: ToolPopupKind;
@@ -21,6 +22,7 @@ export interface ToolOptionsPopupProps {
   backgroundColor: string;
   elementCount: number;
   readOnly?: boolean;
+  onPaste?: () => void;
   onClose: () => void;
 }
 
@@ -34,14 +36,18 @@ export function ToolOptionsPopup({
   backgroundColor,
   elementCount,
   readOnly = false,
+  onPaste,
   onClose,
 }: ToolOptionsPopupProps) {
   const popupRef = useRef<HTMLDivElement | null>(null);
   const color = useToolStore((state) => state.color);
   const strokeWidth = useToolStore((state) => state.strokeWidth);
+  const selectionMode = useToolStore((state) => state.selectionMode);
   const setColor = useToolStore((state) => state.setColor);
   const setStrokeWidth = useToolStore((state) => state.setStrokeWidth);
+  const setSelectionMode = useToolStore((state) => state.setSelectionMode);
   const setSlideBackground = useDocumentStore((state) => state.setSlideBackground);
+  const hasClipboard = useClipboardStore((state) => state.elements.length > 0);
 
   useEffect(() => {
     const handleOutside = (event: PointerEvent) => {
@@ -89,7 +95,13 @@ export function ToolOptionsPopup({
     <div
       ref={popupRef}
       role="dialog"
-      aria-label={kind === 'pen' ? 'Pen options' : 'Eraser options'}
+      aria-label={
+        kind === 'pen'
+          ? 'Pen options'
+          : kind === 'eraser'
+            ? 'Eraser options'
+            : 'Select options'
+      }
       data-testid="tool-options-popup"
       className="w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-surface p-3 shadow-lg"
       style={{ zIndex: 'var(--sb-z-sheet)' }}
@@ -204,7 +216,7 @@ export function ToolOptionsPopup({
             </div>
           </div>
         </div>
-      ) : (
+      ) : kind === 'eraser' ? (
         <div className="flex flex-col gap-3">
           <p className="m-0 text-sm text-ink-muted">
             Drag across any stroke to remove it. Tap Undo if you change your mind.
@@ -217,6 +229,57 @@ export function ToolOptionsPopup({
           >
             <Trash2 className="h-5 w-5" aria-hidden="true" />
             <span>Clear page</span>
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              aria-pressed={selectionMode === 'box'}
+              onClick={() => {
+                setSelectionMode('box');
+                onClose();
+              }}
+              className={cn(
+                'flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-md border-2 px-2 text-sm',
+                selectionMode === 'box'
+                  ? 'border-accent bg-accent-soft font-bold text-accent'
+                  : 'border-border bg-surface text-ink hover:bg-surface-hover',
+              )}
+            >
+              <SquareDashed className="h-4 w-4" aria-hidden="true" />
+              <span>Box</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={selectionMode === 'lasso'}
+              onClick={() => {
+                setSelectionMode('lasso');
+                onClose();
+              }}
+              className={cn(
+                'flex min-h-12 cursor-pointer items-center justify-center gap-1.5 rounded-md border-2 px-2 text-sm',
+                selectionMode === 'lasso'
+                  ? 'border-accent bg-accent-soft font-bold text-accent'
+                  : 'border-border bg-surface text-ink hover:bg-surface-hover',
+              )}
+            >
+              <Lasso className="h-4 w-4" aria-hidden="true" />
+              <span>Lasso</span>
+            </button>
+          </div>
+          <Button
+            variant="secondary"
+            disabled={readOnly || !hasClipboard}
+            onClick={() => {
+              onPaste?.();
+              onClose();
+            }}
+            className="w-full"
+          >
+            <ClipboardPaste className="h-5 w-5" aria-hidden="true" />
+            <span>Paste here</span>
           </Button>
         </div>
       )}

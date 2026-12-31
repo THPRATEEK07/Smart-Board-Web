@@ -22,14 +22,40 @@ export interface StrokePoint {
 export type StrokeTool = 'pen';
 
 export type ShapeKind =
+  // Lines
   | 'line'
+  | 'dashed-line'
   | 'arrow'
+  | 'double-arrow'
+  | 'curve'
+  // 2D (keep 'polygon' for backwards compatibility with earlier v1/P2.C boards)
+  | 'square'
   | 'rectangle'
+  | 'rounded-rectangle'
   | 'circle'
+  | 'ellipse'
   | 'triangle'
+  | 'right-triangle'
+  | 'parallelogram'
+  | 'trapezium'
+  | 'rhombus'
+  | 'pentagon'
+  | 'hexagon'
   | 'polygon'
+  | 'octagon'
+  | 'star'
+  // 3D (outline drawings)
+  | 'cube'
+  | 'cuboid'
+  | 'cylinder'
+  | 'cone'
+  | 'sphere'
+  | 'pyramid'
+  // Maths
   | 'angle'
-  | 'axes';
+  | 'number-line'
+  | 'axes'
+  | 'quadrant-axes';
 
 export interface BaseElement {
   id: string;

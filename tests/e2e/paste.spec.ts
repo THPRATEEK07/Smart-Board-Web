@@ -40,7 +40,8 @@ test('Ctrl+V pastes whichever was copied most recently: board item or external i
 
   // 2. Place a shape (auto-selected), trigger native copy, then paste -> pastes the SHAPE!
   await page.getByRole('button', { name: 'Shapes' }).click();
-  await page.getByRole('button', { name: 'Rectangle' }).click();
+  await page.getByRole('tab', { name: '2D' }).click();
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
   const withRect = await readCanvasDataUrl(inkCanvas);
   expect(withRect).not.toBe(withOneImage);
 

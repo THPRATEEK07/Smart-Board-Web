@@ -1,36 +1,21 @@
-import {
-  Axis3d,
-  Circle,
-  Compass,
-  Hexagon,
-  Minus,
-  MoveRight,
-  Square,
-  Triangle,
-} from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ShapeKind } from '../../core/model';
 import { cn } from '../../shared/utils/cn';
-import { SHAPE_CATALOG } from './shapeDefaults';
+import {
+  SHAPE_CATALOG,
+  SHAPE_CATEGORIES,
+  type ShapeCategory,
+} from './shapeDefaults';
+import { ShapeSvgPreview } from './ShapeSvgThumbnail';
 
 export interface ShapesPopupProps {
   onPickShape: (kind: ShapeKind) => void;
   onClose: () => void;
 }
 
-const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
-  line: <Minus className="h-5 w-5" />,
-  arrow: <MoveRight className="h-5 w-5" />,
-  rectangle: <Square className="h-5 w-5" />,
-  circle: <Circle className="h-5 w-5" />,
-  triangle: <Triangle className="h-5 w-5" />,
-  polygon: <Hexagon className="h-5 w-5" />,
-  angle: <Compass className="h-5 w-5" />,
-  axes: <Axis3d className="h-5 w-5" />,
-};
-
 export function ShapesPopup({ onPickShape, onClose }: ShapesPopupProps) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const [category, setCategory] = useState<ShapeCategory>('2d');
 
   useEffect(() => {
     const handleOutside = (event: PointerEvent) => {
@@ -55,36 +40,81 @@ export function ShapesPopup({ onPickShape, onClose }: ShapesPopupProps) {
     };
   }, [onClose]);
 
+  const items = SHAPE_CATALOG.filter((item) => item.category === category);
+
   return (
     <div
       ref={ref}
       role="dialog"
       aria-label="Shapes"
       data-testid="shapes-popup"
-      className="w-80 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-surface p-3 shadow-lg"
+      className="w-[24rem] max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-surface p-3 shadow-lg"
       style={{ zIndex: 'var(--sb-z-sheet)' }}
     >
-      <p className="m-0 mb-2 text-sm font-bold text-ink">Add a shape</p>
-      <div className="grid grid-cols-4 gap-1.5">
-        {SHAPE_CATALOG.map((item) => (
-          <button
-            key={item.kind}
-            type="button"
-            aria-label={item.label}
-            onClick={() => {
-              onPickShape(item.kind);
-              onClose();
-            }}
-            className={cn(
-              'flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-border bg-surface p-1 text-[0.75rem] leading-tight text-ink',
-              'hover:border-accent hover:bg-accent-soft hover:text-accent',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-            )}
-          >
-            <span aria-hidden="true">{SHAPE_ICONS[item.kind]}</span>
-            <span>{item.label}</span>
-          </button>
-        ))}
+      <div
+        role="tablist"
+        aria-label="Shape categories"
+        className="mb-2.5 grid grid-cols-4 gap-1 rounded-md bg-surface-muted p-1"
+      >
+        {SHAPE_CATEGORIES.map((tab) => {
+          const active = tab.id === category;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setCategory(tab.id)}
+              className={cn(
+                'min-h-10 cursor-pointer rounded-sm text-sm font-bold transition-colors',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                active
+                  ? 'bg-surface text-accent shadow-sm'
+                  : 'text-ink-muted hover:text-ink',
+              )}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto pr-0.5">
+        {items.map((item) => {
+          const pad = 36;
+          return (
+            <button
+              key={item.kind}
+              type="button"
+              aria-label={item.label}
+              onClick={() => {
+                onPickShape(item.kind);
+                onClose();
+              }}
+              className={cn(
+                'flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-border bg-surface p-2 text-xs leading-tight text-ink',
+                'hover:border-accent hover:bg-accent-soft hover:text-accent',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+              )}
+            >
+              <svg
+                viewBox={`${-pad} ${-pad} ${item.defaultWidth + pad * 2} ${item.defaultHeight + pad * 2}`}
+                className="h-11 w-full"
+                aria-hidden="true"
+                preserveAspectRatio="xMidYMid meet"
+              >
+                <ShapeSvgPreview
+                  kind={item.kind}
+                  width={item.defaultWidth}
+                  height={item.defaultHeight}
+                  color="currentColor"
+                  strokeWidth={14}
+                />
+              </svg>
+              <span className="text-center">{item.label}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

@@ -1,9 +1,9 @@
-import { memo } from 'react';
-import { Arc, Arrow, Ellipse, Group, Line, Rect, Text } from 'react-konva';
+import { memo, useMemo } from 'react';
+import { Arc, Arrow, Ellipse, Group, Line, Rect, Shape, Text } from 'react-konva';
 import type { ShapeElement } from '../../core/model';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
 import { computeAngleGeometry } from './angleGeometry';
-import { getHexagonPoints, getTrianglePoints } from './shapeDefaults';
+import { buildShapeSpec } from './shapePaths';
 
 export interface ShapeNodeProps {
   element: ShapeElement;
@@ -18,6 +18,12 @@ export const ShapeNode = memo(function ShapeNode({
   const w = element.width;
   const h = element.height;
   const sw = element.strokeWidth;
+  const dash = [sw * 2.2, sw * 1.6];
+
+  const spec = useMemo(
+    () => (element.shape === 'angle' ? null : buildShapeSpec(element.shape, w, h)),
+    [element.shape, h, w],
+  );
 
   return (
     <Group
@@ -29,76 +35,6 @@ export const ShapeNode = memo(function ShapeNode({
       opacity={element.opacity}
       listening={false}
     >
-      {element.shape === 'line' ? (
-        <Line
-          points={[0, h / 2, w, h / 2]}
-          stroke={color}
-          strokeWidth={sw}
-          lineCap="round"
-          listening={false}
-        />
-      ) : null}
-
-      {element.shape === 'arrow' ? (
-        <Arrow
-          points={[0, h / 2, w - 6, h / 2]}
-          stroke={color}
-          fill={color}
-          strokeWidth={sw}
-          pointerLength={Math.max(18, sw * 2.2)}
-          pointerWidth={Math.max(16, sw * 2)}
-          lineCap="round"
-          listening={false}
-        />
-      ) : null}
-
-      {element.shape === 'rectangle' ? (
-        <Rect
-          x={0}
-          y={0}
-          width={w}
-          height={h}
-          stroke={color}
-          strokeWidth={sw}
-          cornerRadius={6}
-          listening={false}
-        />
-      ) : null}
-
-      {element.shape === 'circle' ? (
-        <Ellipse
-          x={w / 2}
-          y={h / 2}
-          radiusX={Math.max(1, w / 2)}
-          radiusY={Math.max(1, h / 2)}
-          stroke={color}
-          strokeWidth={sw}
-          listening={false}
-        />
-      ) : null}
-
-      {element.shape === 'triangle' ? (
-        <Line
-          points={getTrianglePoints(w, h)}
-          stroke={color}
-          strokeWidth={sw}
-          closed
-          lineJoin="round"
-          listening={false}
-        />
-      ) : null}
-
-      {element.shape === 'polygon' ? (
-        <Line
-          points={getHexagonPoints(w, h)}
-          stroke={color}
-          strokeWidth={sw}
-          closed
-          lineJoin="round"
-          listening={false}
-        />
-      ) : null}
-
       {element.shape === 'angle' ? (() => {
         const g = computeAngleGeometry(element);
         return (
@@ -149,74 +85,91 @@ export const ShapeNode = memo(function ShapeNode({
         );
       })() : null}
 
-      {element.shape === 'axes' ? (() => {
-        const cx = w / 2;
-        const cy = h / 2;
-        const tickLen = 10;
-        const xTicks = [-0.36, -0.18, 0.18, 0.36];
-        const yTicks = [-0.34, -0.17, 0.17, 0.34];
-        const axisSw = Math.max(4, sw * 0.75);
-        return (
-          <>
-            <Arrow
-              points={[12, cy, w - 12, cy]}
-              stroke={color}
-              fill={color}
-              strokeWidth={axisSw}
-              pointerLength={16}
-              pointerWidth={14}
-              listening={false}
-            />
-            <Arrow
-              points={[cx, h - 12, cx, 12]}
-              stroke={color}
-              fill={color}
-              strokeWidth={axisSw}
-              pointerLength={16}
-              pointerWidth={14}
-              listening={false}
-            />
-            {xTicks.map((t) => (
-              <Line
-                key={`x-${t}`}
-                points={[cx + t * w, cy - tickLen, cx + t * w, cy + tickLen]}
-                stroke={color}
-                strokeWidth={Math.max(3, axisSw * 0.7)}
-                listening={false}
-              />
-            ))}
-            {yTicks.map((t) => (
-              <Line
-                key={`y-${t}`}
-                points={[cx - tickLen, cy + t * h, cx + tickLen, cy + t * h]}
-                stroke={color}
-                strokeWidth={Math.max(3, axisSw * 0.7)}
-                listening={false}
-              />
-            ))}
-            <Text
-              x={w - 30}
-              y={cy + 12}
-              text="x"
-              fontSize={28}
-              fontStyle="bold"
-              fontFamily="Atkinson Hyperlegible, sans-serif"
-              fill={color}
-              listening={false}
-            />
-            <Text
-              x={cx + 14}
-              y={8}
-              text="y"
-              fontSize={28}
-              fontStyle="bold"
-              fontFamily="Atkinson Hyperlegible, sans-serif"
-              fill={color}
-              listening={false}
-            />
-          </>
-        );
-      })() : null}
+      {spec?.roundedRect ? (
+        <Rect
+          x={spec.roundedRect.x}
+          y={spec.roundedRect.y}
+          width={spec.roundedRect.w}
+          height={spec.roundedRect.h}
+          cornerRadius={spec.roundedRect.r}
+          stroke={color}
+          strokeWidth={sw}
+          listening={false}
+        />
+      ) : null}
+
+      {spec?.ellipses.map((e, i) => (
+        <Ellipse
+          key={`e-${i}`}
+          x={e.cx}
+          y={e.cy}
+          radiusX={Math.max(1, e.rx)}
+          radiusY={Math.max(1, e.ry)}
+          stroke={color}
+          strokeWidth={sw}
+          dash={e.dashed ? dash : undefined}
+          listening={false}
+        />
+      ))}
+
+      {spec?.polylines.map((p, i) => (
+        <Line
+          key={`p-${i}`}
+          points={p.points}
+          closed={p.closed}
+          stroke={color}
+          strokeWidth={p.dashed ? Math.max(3, sw * 0.7) : sw}
+          dash={p.dashed ? dash : undefined}
+          lineCap="round"
+          lineJoin="round"
+          listening={false}
+        />
+      ))}
+
+      {spec?.arrows.map((a, i) => (
+        <Arrow
+          key={`a-${i}`}
+          points={a}
+          stroke={color}
+          fill={color}
+          strokeWidth={Math.max(4, sw * 0.8)}
+          pointerLength={Math.max(16, sw * 2)}
+          pointerWidth={Math.max(14, sw * 1.8)}
+          lineCap="round"
+          listening={false}
+        />
+      ))}
+
+      {spec?.curves.map((c, i) => (
+        <Shape
+          key={`c-${i}`}
+          stroke={color}
+          strokeWidth={c.dashed ? Math.max(3, sw * 0.7) : sw}
+          dash={c.dashed ? dash : undefined}
+          lineCap="round"
+          listening={false}
+          sceneFunc={(ctx, shape) => {
+            ctx.beginPath();
+            ctx.moveTo(c.points[0], c.points[1]);
+            ctx.quadraticCurveTo(c.points[2], c.points[3], c.points[4], c.points[5]);
+            ctx.strokeShape(shape);
+          }}
+        />
+      ))}
+
+      {spec?.labels.map((lbl, i) => (
+        <Text
+          key={`l-${i}`}
+          x={lbl.x}
+          y={lbl.y}
+          text={lbl.text}
+          fontSize={lbl.size ?? 24}
+          fontStyle="bold"
+          fontFamily="Atkinson Hyperlegible, sans-serif"
+          fill={color}
+          listening={false}
+        />
+      ))}
     </Group>
   );
 });

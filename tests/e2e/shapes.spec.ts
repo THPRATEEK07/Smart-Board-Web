@@ -18,9 +18,10 @@ test('places a shape centred and selected, moves/duplicates/deletes/undoes, and 
   const inkCanvas = stage.locator('canvas').nth(1);
   const blank = await readCanvasDataUrl(inkCanvas);
 
-  // Open Shapes popup and pick Axes -> placed centred & already selected!
+  // Open Shapes popup -> Maths tab -> Axes
   await page.getByRole('button', { name: 'Shapes' }).click();
   await expect(page.getByTestId('shapes-popup')).toBeVisible();
+  await page.getByRole('tab', { name: 'Maths' }).click();
   await page.getByRole('button', { name: 'Axes' }).click();
 
   await expect(page.getByTestId('shapes-popup')).toHaveCount(0);
@@ -45,9 +46,10 @@ test('places a shape centred and selected, moves/duplicates/deletes/undoes, and 
   const onBlack = await readCanvasDataUrl(inkCanvas);
   expect(onBlack).not.toBe(blank);
 
-  // Undo last? Add triangle, Duplicate, Delete, Undo -> works seamlessly
+  // Add Triangle from 2D tab, Delete, Undo -> works seamlessly
   await page.getByRole('button', { name: 'Shapes' }).click();
-  await page.getByRole('button', { name: 'Triangle' }).click();
+  await page.getByRole('tab', { name: '2D' }).click();
+  await page.getByRole('button', { name: 'Triangle', exact: true }).click();
   await expect(page.getByTestId('selection-menu')).toBeVisible();
   const withTri = await readCanvasDataUrl(inkCanvas);
 

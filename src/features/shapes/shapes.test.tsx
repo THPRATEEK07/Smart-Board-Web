@@ -66,13 +66,45 @@ describe('shapes feature', () => {
     expect(container.querySelector('rect')).toHaveAttribute('stroke', DARK_FALLBACK_INK);
   });
 
-  it('ShapesPopup lets the teacher pick any of the 8 shapes and closes', async () => {
+  it('supports legacy polygon shapes in thumbnails', () => {
+    const doc = createDefaultProject('Legacy polygon');
+    const slide = doc.slides[0];
+    if (!slide) throw new Error('Expected slide');
+    const legacy = createCenteredShape(
+      'polygon',
+      slide,
+      { scale: 1, offsetX: 0, offsetY: 0, containerWidth: 1920, containerHeight: 1080 },
+      '#1B2028',
+      12,
+    );
+    const { container } = render(
+      <SlideThumbnail slide={{ ...slide, elements: [legacy] }} />,
+    );
+    expect(container.querySelector('polygon')).toBeInTheDocument();
+  });
+
+  it('ShapesPopup switches between Lines, 2D, 3D, and Maths tabs and closes on pick', async () => {
     const user = userEvent.setup();
     const onPickShape = vi.fn();
     const onClose = vi.fn();
     render(<ShapesPopup onPickShape={onPickShape} onClose={onClose} />);
 
-    expect(screen.getAllByRole('button')).toHaveLength(8);
+    // Default tab: 2D (14 shapes)
+    expect(screen.getByRole('tab', { name: '2D' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: 'Star' })).toBeInTheDocument();
+
+    // Lines tab (5 shapes)
+    await user.click(screen.getByRole('tab', { name: 'Lines' }));
+    expect(screen.getByRole('button', { name: 'Double arrow' })).toBeInTheDocument();
+
+    // 3D tab (6 shapes)
+    await user.click(screen.getByRole('tab', { name: '3D' }));
+    expect(screen.getByRole('button', { name: 'Cylinder' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pyramid' })).toBeInTheDocument();
+
+    // Maths tab (4 shapes)
+    await user.click(screen.getByRole('tab', { name: 'Maths' }));
+    expect(screen.getByRole('button', { name: 'Number line' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Axes' }));
     expect(onPickShape).toHaveBeenCalledWith('axes');
     expect(onClose).toHaveBeenCalledTimes(1);

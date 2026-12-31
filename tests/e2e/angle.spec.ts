@@ -16,6 +16,7 @@ test('angle arms drag to reflex angles (>180°) and persist across duplicate/und
 
   // Place Angle shape (centred & auto-selected: 340x340, arm1=0°, arm2=45°)
   await page.getByRole('button', { name: 'Shapes' }).click();
+  await page.getByRole('tab', { name: 'Maths' }).click();
   await page.getByRole('button', { name: 'Angle', exact: true }).click();
   await expect(page.getByTestId('selection-menu')).toBeVisible();
 

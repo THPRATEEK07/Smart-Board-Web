@@ -4,8 +4,10 @@ import {
   doesStrokeHitPoint,
   flattenOutline,
   getStrokeOutline,
+  getToolOutlineParams,
   outlineToSvgPath,
   simplifyForFreehand,
+  splitStrokeByEraser,
 } from './strokeGeometry';
 
 const sampleStroke: Stroke = {
@@ -92,5 +94,38 @@ describe('strokeGeometry', () => {
     expect(doesStrokeHitPoint(sampleStroke, { x: 150, y: 104 })).toBe(true);
     expect(doesStrokeHitPoint(sampleStroke, { x: 250, y: 150 })).toBe(true);
     expect(doesStrokeHitPoint(sampleStroke, { x: 500, y: 500 })).toBe(false);
+  });
+
+  it('uses distinct outline params for pen, pencil, marker, and highlighter', () => {
+    const pen = getToolOutlineParams('pen', 12);
+    const pencil = getToolOutlineParams('pencil', 12);
+    const marker = getToolOutlineParams('marker', 12);
+    const hi = getToolOutlineParams('highlighter', 12);
+    expect(pencil.size).toBeLessThan(pen.size);
+    expect(marker.size).toBeGreaterThan(pen.size);
+    expect(hi.size).toBeGreaterThan(marker.size);
+    expect(hi.cap).toBe(false);
+  });
+
+  it('splits a stroke into pieces with the partial eraser while keeping pressure', () => {
+    const longStroke: Stroke = {
+      ...sampleStroke,
+      points: [
+        { x: 0, y: 0, pressure: 0.3 },
+        { x: 20, y: 0, pressure: 0.4 },
+        { x: 40, y: 0, pressure: 0.6 },
+        { x: 60, y: 0, pressure: 0.8 },
+        { x: 80, y: 0, pressure: 0.7 },
+        { x: 100, y: 0, pressure: 0.5 },
+        { x: 120, y: 0, pressure: 0.4 },
+      ],
+    };
+    expect(splitStrokeByEraser(longStroke, { x: 60, y: 200 }, 20)).toBeNull();
+
+    const pieces = splitStrokeByEraser(longStroke, { x: 60, y: 0 }, 15);
+    expect(pieces).not.toBeNull();
+    expect(pieces).toHaveLength(2);
+    expect(pieces?.[0]?.points[0]?.pressure).toBe(0.3);
+    expect(pieces?.[1]?.points[pieces[1].points.length - 1]?.pressure).toBe(0.4);
   });
 });

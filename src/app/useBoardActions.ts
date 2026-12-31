@@ -1,11 +1,23 @@
-import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import { doesStrokeHitPoint } from '../core/canvas/strokeGeometry';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  doesStrokeHitPoint,
+  splitStrokeByEraser,
+} from '../core/canvas/strokeGeometry';
+import { screenToSlide } from '../core/canvas/coordinates';
+import { useLaserPointer } from '../core/canvas/useLaserPointer';
 import { useLiveDrawing } from '../core/canvas/useLiveDrawing';
 import {
   commitSlideElementsChange,
   recordElementsSnapshotEntry,
 } from '../core/history/historyStore';
-import type { BoardElement, ImageCrop, ShapeKind, Stroke } from '../core/model';
+import type {
+  BoardElement,
+  ImageCrop,
+  ShapeKind,
+  Stroke,
+  TextElement,
+} from '../core/model';
+import { createId } from '../shared/utils/id';
 import {
   useDocumentStore,
   useToolStore,
@@ -31,6 +43,7 @@ export interface UseBoardActionsOptions {
   backgroundColor: string | undefined;
   readOnly: boolean;
   onSlideDeleted: (removed: DeletedSlideInfo) => void;
+  onStylusAutoEnabled?: () => void;
 }
 
 export function useBoardActions({
@@ -38,6 +51,7 @@ export function useBoardActions({
   backgroundColor,
   readOnly,
   onSlideDeleted,
+  onStylusAutoEnabled,
 }: UseBoardActionsOptions) {
   const slideIds = useDocumentStore((state) => state.project.slideIds);
   const slidesById = useDocumentStore((state) => state.slidesById);
@@ -47,6 +61,25 @@ export function useBoardActions({
 
   const selection = useSelectionController({ slideId: activeSlideId, readOnly });
   const { clearSelection } = selection;
+
+  const [editingTextTarget, setEditingTextTarget] = useState<{
+    slideId: string;
+    elementId: string;
+  } | null>(null);
+
+  const editingTextId =
+    editingTextTarget &&
+    editingTextTarget.slideId === activeSlideId &&
+    (activeTool === 'select' || activeTool === 'text')
+      ? editingTextTarget.elementId
+      : null;
+
+  const setEditingTextId = useCallback(
+    (elementId: string | null) => {
+      setEditingTextTarget(elementId ? { slideId: activeSlideId, elementId } : null);
+    },
+    [activeSlideId],
+  );
 
   // Clear selection when switching pages or switching away from Select tool.
   useEffect(() => {
@@ -100,6 +133,35 @@ export function useBoardActions({
       const slide = useDocumentStore.getState().slidesById[activeSlideId];
       if (!slide) return;
 
+      const { eraserMode, eraserSize } = useToolStore.getState();
+
+      if (eraserMode === 'partial') {
+        let changed = false;
+        const nextElements: BoardElement[] = [];
+        for (const el of slide.elements) {
+          if (el.type !== 'stroke') {
+            nextElements.push(el);
+            continue;
+          }
+          const pieces = splitStrokeByEraser(el, slidePoint, eraserSize);
+          if (pieces === null) {
+            nextElements.push(el);
+          } else {
+            changed = true;
+            nextElements.push(...pieces);
+          }
+        }
+        if (!changed) return;
+        if (
+          !eraseSnapshotRef.current ||
+          eraseSnapshotRef.current.slideId !== activeSlideId
+        ) {
+          eraseSnapshotRef.current = { slideId: activeSlideId, before: slide.elements };
+        }
+        useDocumentStore.getState().replaceSlideElements(activeSlideId, nextElements);
+        return;
+      }
+
       const hitIds = slide.elements
         .filter((el) => el.type === 'stroke' && doesStrokeHitPoint(el, slidePoint))
         .map((el) => el.id);
@@ -123,7 +185,7 @@ export function useBoardActions({
     eraseSnapshotRef.current = null;
     if (!snap) return;
     const after = useDocumentStore.getState().slidesById[snap.slideId]?.elements;
-    if (!after || after.length === snap.before.length) return;
+    if (!after || after === snap.before) return;
     recordElementsSnapshotEntry(snap.slideId, snap.before, after);
   }, []);
 
@@ -146,48 +208,141 @@ export function useBoardActions({
     onEraseEnd: handleEraseEnd,
   });
 
+  const laser = useLaserPointer(drawing.liveLayerRef);
+
+  const handleCreateTextAt = useCallback(
+    (slidePoint: { x: number; y: number }) => {
+      if (readOnly) return;
+      const toolState = useToolStore.getState();
+      const textEl: TextElement = {
+        id: createId(),
+        type: 'text',
+        text: '',
+        x: Math.max(24, slidePoint.x),
+        y: Math.max(24, slidePoint.y),
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 1,
+        width: 420,
+        height: 96,
+        fontSize: Math.max(36, toolState.strokeWidth * 3.5),
+        color: toolState.color,
+        align: 'left',
+      };
+      commitSlideElementsChange(activeSlideId, (draft) => {
+        draft.push(textEl);
+      });
+      toolState.setActiveTool('select');
+      selection.selectOnly(textEl.id);
+      setEditingTextId(textEl.id);
+    },
+    [activeSlideId, readOnly, selection, setEditingTextId],
+  );
+
+  const handleCommitTextEdit = useCallback(
+    (elementId: string, nextText: string, width: number, height: number) => {
+      setEditingTextId(null);
+      if (readOnly) return;
+      const trimmed = nextText.trim();
+      commitSlideElementsChange(activeSlideId, (draft) => {
+        const idx = draft.findIndex((el) => el.id === elementId && el.type === 'text');
+        if (idx === -1) return;
+        if (!trimmed) {
+          draft.splice(idx, 1);
+          return;
+        }
+        const target = draft[idx];
+        if (target && target.type === 'text') {
+          target.text = nextText;
+          target.width = width;
+          target.height = height;
+        }
+      });
+      if (!trimmed) {
+        selection.clearSelection();
+      }
+    },
+    [activeSlideId, readOnly, selection, setEditingTextId],
+  );
+
+  const handleCancelTextEdit = useCallback(
+    (elementId: string) => {
+      setEditingTextId(null);
+      const slide = useDocumentStore.getState().slidesById[activeSlideId];
+      const target = slide?.elements.find(
+        (el) => el.id === elementId && el.type === 'text',
+      );
+      if (target && target.type === 'text' && !target.text.trim()) {
+        commitSlideElementsChange(activeSlideId, (draft) => {
+          const idx = draft.findIndex((el) => el.id === elementId);
+          if (idx !== -1) draft.splice(idx, 1);
+        });
+        selection.clearSelection();
+      }
+    },
+    [activeSlideId, selection, setEditingTextId],
+  );
+
   const onStagePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, rect: DOMRect) => {
-      if (useToolStore.getState().activeTool === 'select') {
+      const tool = useToolStore.getState().activeTool;
+      if (tool === 'laser') {
+        laser.handlePointerDown(e, rect);
+      } else if (tool === 'text') {
+        e.preventDefault();
+        const vp = useViewportStore.getState();
+        const pt = screenToSlide({ x: e.clientX - rect.left, y: e.clientY - rect.top }, vp);
+        handleCreateTextAt(pt);
+      } else if (tool === 'select') {
         selection.handlePointerDown(e, rect);
       } else {
         drawing.handlePointerDown(e, rect);
       }
     },
-    [drawing, selection],
+    [drawing, handleCreateTextAt, laser, selection],
   );
 
   const onStagePointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, rect: DOMRect) => {
-      if (useToolStore.getState().activeTool === 'select') {
+      const tool = useToolStore.getState().activeTool;
+      if (tool === 'laser') {
+        laser.handlePointerMove(e, rect);
+      } else if (tool === 'select') {
         selection.handlePointerMove(e, rect);
       } else {
         drawing.handlePointerMove(e, rect);
       }
     },
-    [drawing, selection],
+    [drawing, laser, selection],
   );
 
   const onStagePointerUp = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, rect: DOMRect) => {
-      if (useToolStore.getState().activeTool === 'select') {
+      const tool = useToolStore.getState().activeTool;
+      if (tool === 'laser') {
+        laser.handlePointerUp(e);
+      } else if (tool === 'select') {
         selection.handlePointerUp(e, rect);
       } else {
         drawing.handlePointerUp(e, rect);
       }
     },
-    [drawing, selection],
+    [drawing, laser, selection],
   );
 
   const onStagePointerCancel = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, rect?: DOMRect) => {
-      if (useToolStore.getState().activeTool === 'select' && rect) {
+      const tool = useToolStore.getState().activeTool;
+      if (tool === 'laser') {
+        laser.handlePointerCancel(e);
+      } else if (tool === 'select' && rect) {
         selection.handlePointerCancel(e, rect);
       } else {
         drawing.handlePointerCancel();
       }
     },
-    [drawing, selection],
+    [drawing, laser, selection],
   );
 
   const handleAddShape = useCallback(
@@ -300,6 +455,11 @@ export function useBoardActions({
     handleAddImageFile,
     handleApplyImageCrop,
     handleDeleteSlide,
+    editingTextId,
+    setEditingTextId,
+    handleCommitTextEdit,
+    handleCancelTextEdit,
+    onStylusAutoEnabled,
     liveLayerRef: drawing.liveLayerRef,
     onStagePointerDown,
     onStagePointerMove,

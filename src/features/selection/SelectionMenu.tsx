@@ -1,4 +1,4 @@
-import { Ban, ClipboardPaste, Copy, CopyPlus, Crop, Trash2 } from 'lucide-react';
+import { Ban, ClipboardPaste, Copy, CopyPlus, Crop, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { slideToScreen, type ViewportState } from '../../core/canvas/coordinates';
 import { cn } from '../../shared/utils/cn';
@@ -22,6 +22,7 @@ export interface SelectionMenuProps {
   onDuplicate: () => void;
   onDelete: () => void;
   onCrop?: () => void;
+  onEditText?: () => void;
   fillProps?: SelectionFillProps;
 }
 
@@ -35,6 +36,7 @@ export function SelectionMenu({
   onDuplicate,
   onDelete,
   onCrop,
+  onEditText,
   fillProps,
 }: SelectionMenuProps) {
   const [fillOpen, setFillOpen] = useState(false);
@@ -107,6 +109,18 @@ export function SelectionMenu({
               <Ban className="h-4 w-4 text-ink-muted" aria-hidden="true" />
             )}
             <span>Fill</span>
+          </button>
+        ) : null}
+        {onEditText ? (
+          <button
+            type="button"
+            aria-label="Edit text"
+            disabled={readOnly}
+            onClick={onEditText}
+            className={btn}
+          >
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+            <span>Edit</span>
           </button>
         ) : null}
         {onCrop ? (

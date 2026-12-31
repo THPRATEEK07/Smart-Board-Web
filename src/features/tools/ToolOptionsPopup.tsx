@@ -1,6 +1,19 @@
-import { Check, ClipboardPaste, Lasso, SquareDashed, Trash2 } from 'lucide-react';
+import {
+  Check,
+  ClipboardPaste,
+  Hand,
+  Highlighter,
+  Lasso,
+  Pen,
+  Pencil,
+  Sparkles,
+  SquareDashed,
+  Trash2,
+  Type,
+} from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { commitSlideElementsChange } from '../../core/history/historyStore';
+import type { StrokeTool } from '../../core/model';
 import { useDocumentStore, useToolStore } from '../../core/store';
 import { useClipboardStore } from '../selection/clipboardStore';
 import {
@@ -16,6 +29,13 @@ import { cn } from '../../shared/utils/cn';
 
 export type ToolPopupKind = 'pen' | 'eraser' | 'select';
 
+const WRITING_STYLES: readonly { id: StrokeTool; label: string }[] = [
+  { id: 'pen', label: 'Pen' },
+  { id: 'pencil', label: 'Pencil' },
+  { id: 'marker', label: 'Marker' },
+  { id: 'highlighter', label: 'Highlight' },
+] as const;
+
 export interface ToolOptionsPopupProps {
   kind: ToolPopupKind;
   slideId: string;
@@ -27,8 +47,7 @@ export interface ToolOptionsPopupProps {
 }
 
 /**
- * Compact floating popup of options for Pen or Eraser above the control bar.
- * Picking an option or tapping outside closes the popup immediately.
+ * Compact floating popup of options for Pen, Eraser or Select above the control bar.
  */
 export function ToolOptionsPopup({
   kind,
@@ -40,11 +59,23 @@ export function ToolOptionsPopup({
   onClose,
 }: ToolOptionsPopupProps) {
   const popupRef = useRef<HTMLDivElement | null>(null);
+  const activeTool = useToolStore((state) => state.activeTool);
+  const writingTool = useToolStore((state) => state.writingTool);
   const color = useToolStore((state) => state.color);
   const strokeWidth = useToolStore((state) => state.strokeWidth);
+  const opacity = useToolStore((state) => state.opacity);
+  const drawWithFinger = useToolStore((state) => state.drawWithFinger);
+  const eraserMode = useToolStore((state) => state.eraserMode);
+  const eraserSize = useToolStore((state) => state.eraserSize);
   const selectionMode = useToolStore((state) => state.selectionMode);
+  const setActiveTool = useToolStore((state) => state.setActiveTool);
+  const setWritingTool = useToolStore((state) => state.setWritingTool);
   const setColor = useToolStore((state) => state.setColor);
   const setStrokeWidth = useToolStore((state) => state.setStrokeWidth);
+  const setOpacity = useToolStore((state) => state.setOpacity);
+  const setDrawWithFinger = useToolStore((state) => state.setDrawWithFinger);
+  const setEraserMode = useToolStore((state) => state.setEraserMode);
+  const setEraserSize = useToolStore((state) => state.setEraserSize);
   const setSelectionMode = useToolStore((state) => state.setSelectionMode);
   const setSlideBackground = useDocumentStore((state) => state.setSlideBackground);
   const hasClipboard = useClipboardStore((state) => state.elements.length > 0);
@@ -91,6 +122,12 @@ export function ToolOptionsPopup({
     onClose();
   };
 
+  const renderStyleIcon = (id: StrokeTool) => {
+    if (id === 'pencil') return <Pencil className="h-4 w-4" aria-hidden="true" />;
+    if (id === 'highlighter') return <Highlighter className="h-4 w-4" aria-hidden="true" />;
+    return <Pen className={cn('h-4 w-4', id === 'marker' && 'stroke-[2.75]')} aria-hidden="true" />;
+  };
+
   return (
     <div
       ref={popupRef}
@@ -103,13 +140,96 @@ export function ToolOptionsPopup({
             : 'Select options'
       }
       data-testid="tool-options-popup"
-      className="w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-surface p-3 shadow-lg"
+      className="max-h-[min(70dvh,34rem)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg border border-border bg-surface p-3 shadow-lg"
       style={{ zIndex: 'var(--sb-z-sheet)' }}
     >
       {kind === 'pen' ? (
         <div className="flex flex-col gap-3">
           <div>
-            <p className="m-0 mb-1.5 text-sm font-bold text-ink">Ink colour</p>
+            <p className="m-0 mb-1.5 text-sm font-bold text-ink">Tool style</p>
+            <div className="grid grid-cols-4 gap-1" role="group" aria-label="Writing style">
+              {WRITING_STYLES.map((style) => {
+                const selected = activeTool === 'pen' && writingTool === style.id;
+                return (
+                  <button
+                    key={style.id}
+                    type="button"
+                    aria-label={style.id === 'highlighter' ? 'Highlighter' : style.label}
+                    aria-pressed={selected}
+                    disabled={readOnly}
+                    onClick={() => {
+                      setWritingTool(style.id);
+                      onClose();
+                    }}
+                    className={cn(
+                      'flex min-h-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md border px-1 text-[11px]',
+                      selected
+                        ? 'border-accent bg-accent-soft font-bold text-accent'
+                        : 'border-border bg-surface text-ink hover:bg-surface-hover',
+                    )}
+                  >
+                    {renderStyleIcon(style.id)}
+                    <span>{style.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                aria-label="Laser pointer"
+                aria-pressed={activeTool === 'laser'}
+                onClick={() => {
+                  setActiveTool('laser');
+                  onClose();
+                }}
+                className={cn(
+                  'flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border text-sm',
+                  activeTool === 'laser'
+                    ? 'border-accent bg-accent-soft font-bold text-accent'
+                    : 'border-border bg-surface text-ink hover:bg-surface-hover',
+                )}
+              >
+                <Sparkles className="h-4 w-4 text-danger" aria-hidden="true" />
+                <span>Laser</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Text tool"
+                aria-pressed={activeTool === 'text'}
+                disabled={readOnly}
+                onClick={() => {
+                  setActiveTool('text');
+                  onClose();
+                }}
+                className={cn(
+                  'flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border text-sm',
+                  activeTool === 'text'
+                    ? 'border-accent bg-accent-soft font-bold text-accent'
+                    : 'border-border bg-surface text-ink hover:bg-surface-hover',
+                )}
+              >
+                <Type className="h-4 w-4" aria-hidden="true" />
+                <span>Text</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <p className="m-0 text-sm font-bold text-ink">Ink colour</p>
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-bold text-ink-muted">
+                <span>Custom</span>
+                <input
+                  type="color"
+                  aria-label="Custom ink colour"
+                  value={color}
+                  disabled={readOnly}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="h-7 w-9 cursor-pointer rounded border border-border bg-surface p-0.5"
+                />
+              </label>
+            </div>
             <div className="grid grid-cols-4 gap-2">
               {visibleSwatches.map((swatch) => {
                 const selected = color.toLowerCase() === swatch.hex.toLowerCase();
@@ -183,6 +303,47 @@ export function ToolOptionsPopup({
             </div>
           </div>
 
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="flex items-center justify-between font-bold text-ink">
+              <span>Opacity</span>
+              <span className="text-xs font-normal text-ink-muted">
+                {Math.round(opacity * 100)}%
+              </span>
+            </span>
+            <input
+              type="range"
+              aria-label="Ink opacity"
+              min={15}
+              max={100}
+              step={5}
+              value={Math.round(opacity * 100)}
+              disabled={readOnly}
+              onChange={(e) => setOpacity(Number(e.target.value) / 100)}
+              className="h-2 w-full cursor-pointer accent-accent"
+            />
+          </label>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={drawWithFinger}
+            onClick={() => setDrawWithFinger(!drawWithFinger, true)}
+            className={cn(
+              'flex min-h-11 w-full cursor-pointer items-center justify-between rounded-md border px-3 text-sm',
+              drawWithFinger
+                ? 'border-border bg-surface text-ink hover:bg-surface-hover'
+                : 'border-accent bg-accent-soft font-bold text-accent',
+            )}
+          >
+            <span className="flex items-center gap-2">
+              <Hand className="h-4 w-4" aria-hidden="true" />
+              <span>Draw with finger</span>
+            </span>
+            <span className="text-xs font-bold">
+              {drawWithFinger ? 'On' : 'Off (palm safe)'}
+            </span>
+          </button>
+
           <div>
             <p className="m-0 mb-1.5 text-sm font-bold text-ink">Page colour</p>
             <div className="grid grid-cols-3 gap-1.5">
@@ -218,9 +379,56 @@ export function ToolOptionsPopup({
         </div>
       ) : kind === 'eraser' ? (
         <div className="flex flex-col gap-3">
-          <p className="m-0 text-sm text-ink-muted">
-            Drag across any stroke to remove it. Tap Undo if you change your mind.
-          </p>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Eraser mode">
+            <button
+              type="button"
+              aria-pressed={eraserMode === 'stroke'}
+              onClick={() => setEraserMode('stroke')}
+              className={cn(
+                'min-h-11 cursor-pointer rounded-md border-2 px-2 text-sm',
+                eraserMode === 'stroke'
+                  ? 'border-accent bg-accent-soft font-bold text-accent'
+                  : 'border-border bg-surface text-ink hover:bg-surface-hover',
+              )}
+            >
+              Whole stroke
+            </button>
+            <button
+              type="button"
+              aria-pressed={eraserMode === 'partial'}
+              onClick={() => setEraserMode('partial')}
+              className={cn(
+                'min-h-11 cursor-pointer rounded-md border-2 px-2 text-sm',
+                eraserMode === 'partial'
+                  ? 'border-accent bg-accent-soft font-bold text-accent'
+                  : 'border-border bg-surface text-ink hover:bg-surface-hover',
+              )}
+            >
+              Part of stroke
+            </button>
+          </div>
+          {eraserMode === 'partial' ? (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="flex items-center justify-between font-bold text-ink">
+                <span>Eraser size</span>
+                <span className="text-xs font-normal text-ink-muted">{eraserSize}px</span>
+              </span>
+              <input
+                type="range"
+                aria-label="Eraser size"
+                min={10}
+                max={90}
+                step={2}
+                value={eraserSize}
+                onChange={(e) => setEraserSize(Number(e.target.value))}
+                className="h-2 w-full cursor-pointer accent-accent"
+              />
+            </label>
+          ) : (
+            <p className="m-0 text-sm text-ink-muted">
+              Drag across any stroke to remove it. Tap Undo if you change your mind.
+            </p>
+          )}
           <Button
             variant="secondary"
             disabled={readOnly || elementCount === 0}
@@ -286,3 +494,4 @@ export function ToolOptionsPopup({
     </div>
   );
 }
+

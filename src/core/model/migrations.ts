@@ -4,9 +4,21 @@ export type MigrationFn = (raw: Record<string, unknown>) => Record<string, unkno
 
 /**
  * Sequential schema migrations keyed by source version.
- * Example when bumping to v2: `1: (raw) => ({ ...raw, project: { ...raw.project, schemaVersion: 2 } })`.
  */
-const MIGRATIONS: Record<number, MigrationFn> = {};
+const MIGRATIONS: Record<number, MigrationFn> = {
+  // v1 -> v2: expands StrokeTool (pencil/marker/highlighter) and adds optional
+  // TextElement. All existing v1 strokes, shapes, and images remain compatible.
+  1: (raw) => {
+    const project = raw.project as Record<string, unknown>;
+    return {
+      ...raw,
+      project: {
+        ...project,
+        schemaVersion: 2,
+      },
+    };
+  },
+};
 
 export interface MigrationResult {
   ok: true;

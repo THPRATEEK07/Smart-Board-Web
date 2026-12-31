@@ -89,8 +89,8 @@ test('selects, moves, copies to another page, duplicates, deletes, and undoes', 
   // 6. Duplicate then Delete then Undo restores
   const afterPaste = await readCanvasDataUrl(inkCanvas);
   await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
+  await expect.poll(() => readCanvasDataUrl(inkCanvas)).not.toBe(afterPaste);
   const afterDup = await readCanvasDataUrl(inkCanvas);
-  expect(afterDup).not.toBe(afterPaste);
 
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await page.getByRole('button', { name: 'Undo' }).click();

@@ -1,6 +1,50 @@
 import getStroke from 'perfect-freehand';
-import { STROKE_SIMPLIFICATION_TOLERANCE, type Stroke, type StrokePoint } from '../model/types';
+import {
+  STROKE_SIMPLIFICATION_TOLERANCE,
+  type Stroke,
+  type StrokePoint,
+  type StrokeTool,
+} from '../model/types';
+import { createId } from '../../shared/utils/id';
 import type { Point2D } from './coordinates';
+
+export function getToolOutlineParams(tool: StrokeTool, width: number) {
+  switch (tool) {
+    case 'pencil':
+      return {
+        size: Math.max(2, width * 0.7),
+        thinning: 0.25,
+        smoothing: 0.35,
+        streamline: 0.45,
+        cap: true,
+      };
+    case 'marker':
+      return {
+        size: width * 1.35,
+        thinning: 0.12,
+        smoothing: 0.6,
+        streamline: 0.55,
+        cap: true,
+      };
+    case 'highlighter':
+      return {
+        size: width * 2.4,
+        thinning: 0,
+        smoothing: 0.65,
+        streamline: 0.6,
+        cap: false,
+      };
+    case 'pen':
+    default:
+      return {
+        size: width,
+        thinning: 0.45,
+        smoothing: 0.5,
+        streamline: 0.5,
+        cap: true,
+      };
+  }
+}
 
 /**
  * Generates an outline polygon in slide units using perfect-freehand.
@@ -9,7 +53,7 @@ import type { Point2D } from './coordinates';
 export function getStrokeOutline(
   points: readonly StrokePoint[],
   width: number,
-  options?: { simulatePressure?: boolean; last?: boolean },
+  options?: { simulatePressure?: boolean; last?: boolean; tool?: StrokeTool },
 ): number[][] {
   if (points.length === 0) return [];
 
@@ -25,15 +69,16 @@ export function getStrokeOutline(
         ]
       : points.map((pt) => [pt.x, pt.y, pt.pressure]);
 
+  const params = getToolOutlineParams(options?.tool ?? 'pen', width);
   return getStroke(inputPoints, {
-    size: width,
-    thinning: 0.45,
-    smoothing: 0.5,
-    streamline: 0.5,
+    size: params.size,
+    thinning: params.thinning,
+    smoothing: params.smoothing,
+    streamline: params.streamline,
     simulatePressure: options?.simulatePressure ?? false,
     last: options?.last ?? true,
-    start: { taper: 0, cap: true },
-    end: { taper: 0, cap: true },
+    start: { taper: 0, cap: params.cap },
+    end: { taper: 0, cap: params.cap },
   });
 }
 
@@ -192,4 +237,95 @@ export function doesStrokeHitPoint(
     }
   }
   return false;
+}
+
+/**
+ * Splits a stroke around a circular partial-eraser hit in slide units.
+ * Preserves each surviving point's pressure and tilt metadata.
+ * Returns `null` if the stroke was not touched, or an array of 0..N surviving strokes.
+ */
+export function splitStrokeByEraser(
+  stroke: Stroke,
+  worldPoint: Point2D,
+  eraserRadius: number,
+): Stroke[] | null {
+  // Convert world eraser point into stroke-local coordinates.
+  const dx = worldPoint.x - stroke.x;
+  const dy = worldPoint.y - stroke.y;
+  const rad = (-stroke.rotation * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const localPt = {
+    x: (dx * cos - dy * sin) / (stroke.scaleX || 1),
+    y: (dx * sin + dy * cos) / (stroke.scaleY || 1),
+  };
+  const scaleFactor = Math.max(
+    0.25,
+    Math.min(Math.abs(stroke.scaleX), Math.abs(stroke.scaleY)),
+  );
+  const radius = Math.max(6, eraserRadius / scaleFactor) + Math.max(2, stroke.width * 0.25);
+
+  const pts = stroke.points;
+  if (pts.length === 0) return null;
+
+  let touched = false;
+  const runs: StrokePoint[][] = [];
+  let current: StrokePoint[] = [];
+
+  for (const pt of pts) {
+    const dist = Math.hypot(pt.x - localPt.x, pt.y - localPt.y);
+    if (dist <= radius) {
+      touched = true;
+      if (current.length >= 2) {
+        runs.push(current);
+      }
+      current = [];
+    } else {
+      current.push(pt);
+    }
+  }
+  if (current.length >= 2) {
+    runs.push(current);
+  }
+
+  // Handle single-point dot strokes or segments whose endpoints lie outside the eraser.
+  if (!touched) {
+    if (pts.length === 1 && pts[0]) {
+      if (Math.hypot(pts[0].x - localPt.x, pts[0].y - localPt.y) <= radius) {
+        return [];
+      }
+      return null;
+    }
+    const splitRuns: StrokePoint[][] = [];
+    let segRun: StrokePoint[] = [];
+    for (let i = 0; i < pts.length; i += 1) {
+      const curr = pts[i];
+      if (!curr) continue;
+      if (i === 0) {
+        segRun.push(curr);
+        continue;
+      }
+      const prev = pts[i - 1];
+      if (prev && pointToSegmentDistance(localPt, prev, curr) <= radius) {
+        touched = true;
+        if (segRun.length >= 2) splitRuns.push(segRun);
+        segRun = [curr];
+      } else {
+        segRun.push(curr);
+      }
+    }
+    if (!touched) return null;
+    if (segRun.length >= 2) splitRuns.push(segRun);
+    return splitRuns.map((runPoints) => ({
+      ...stroke,
+      id: createId(),
+      points: runPoints,
+    }));
+  }
+
+  return runs.map((runPoints, idx) => ({
+    ...stroke,
+    id: idx === 0 && runs.length === 1 ? stroke.id : createId(),
+    points: runPoints,
+  }));
 }

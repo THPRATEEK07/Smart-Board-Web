@@ -182,7 +182,9 @@ export function FloatingControlBar({
             <ToolButton
               icon={<Pen className="h-5 w-5" />}
               label="Pen"
-              active={activeTool === 'pen'}
+              active={
+                activeTool === 'pen' || activeTool === 'laser' || activeTool === 'text'
+              }
               disabled={readOnly}
               onClick={() => handleToolClick('pen')}
             />
@@ -331,7 +333,9 @@ export function FloatingControlBar({
             <ToolButton
               icon={<Pen className="h-5 w-5" />}
               label="Pen"
-              active={activeTool === 'pen'}
+              active={
+                activeTool === 'pen' || activeTool === 'laser' || activeTool === 'text'
+              }
               disabled={readOnly}
               onClick={() => handleToolClick('pen')}
             />

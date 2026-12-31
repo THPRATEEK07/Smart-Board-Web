@@ -1,0 +1,61 @@
+import { render } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import {
+  createDefaultProject,
+  parseProjectDocument,
+  type TextElement,
+} from '../../core/model';
+import { parseBackupAsNewCopy } from '../../core/persistence/backup';
+import { DARK_FALLBACK_INK, LIGHT_FALLBACK_INK } from '../../shared/tokens/contrast';
+import { SlideThumbnail } from '../slides/SlideThumbnail';
+
+describe('text tool elements', () => {
+  it('validates Hindi/Devanagari text, keeps contrast safe in thumbnails, and survives backups', () => {
+    const doc = createDefaultProject('Hindi lesson');
+    const slide = doc.slides[0];
+    if (!slide) throw new Error('Expected slide');
+
+    const hindi: TextElement = {
+      id: 'txt-1',
+      type: 'text',
+      text: 'नमस्ते भारत\nगणित कक्षा',
+      x: 100,
+      y: 120,
+      rotation: 0,
+      scaleX: 1,
+      scaleY: 1,
+      opacity: 1,
+      width: 480,
+      height: 140,
+      fontSize: 48,
+      color: DARK_FALLBACK_INK,
+      align: 'left',
+    };
+    slide.elements.push(hindi);
+
+    expect(parseProjectDocument(doc).ok).toBe(true);
+
+    const { container } = render(
+      <SlideThumbnail
+        slide={{
+          ...slide,
+          background: { type: 'solid', color: '#17191C' },
+        }}
+      />,
+    );
+    const svgText = container.querySelector('text');
+    expect(svgText).toBeInTheDocument();
+    expect(svgText?.getAttribute('fill')).toBe(LIGHT_FALLBACK_INK);
+    expect(svgText?.textContent).toContain('नमस्ते भारत');
+
+    const backup = parseBackupAsNewCopy(JSON.stringify(doc));
+    expect(backup.ok).toBe(true);
+    if (backup.ok) {
+      const cloned = backup.data.slides[0]?.elements[0];
+      expect(cloned?.type).toBe('text');
+      if (cloned?.type === 'text') {
+        expect(cloned.text).toBe('नमस्ते भारत\nगणित कक्षा');
+      }
+    }
+  });
+});

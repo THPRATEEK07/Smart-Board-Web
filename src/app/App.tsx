@@ -51,6 +51,13 @@ export function App() {
       setDeletedInfo(removed);
       setPagesSheetOpen(false);
     },
+    onStylusAutoEnabled: () => {
+      setDeletedInfo(null);
+      setNotice({
+        message: 'Stylus detected — finger now scrolls the board.',
+        tone: 'info',
+      });
+    },
   });
 
   const handleOpenCopyFile = useCallback(

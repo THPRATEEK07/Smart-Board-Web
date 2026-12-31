@@ -11,6 +11,7 @@ import {
   STROKE_SIMPLIFICATION_TOLERANCE,
   type Stroke,
   type StrokePoint,
+  type StrokeTool,
 } from '../model';
 import { useToolStore, useViewportStore } from '../store';
 import { screenToSlide } from './coordinates';
@@ -87,6 +88,7 @@ export function useLiveDrawing({
   const liveOutlineRef = useRef<number[][]>([]);
   const rafIdRef = useRef<number | null>(null);
   const strokeMetaRef = useRef<{
+    tool: StrokeTool;
     color: string;
     width: number;
     opacity: number;
@@ -123,14 +125,17 @@ export function useLiveDrawing({
       const outline = getStrokeOutline(pts, meta.width, {
         simulatePressure: !hasRealPressureRef.current,
         last: true,
+        tool: meta.tool,
       });
       liveOutlineRef.current = outline;
       const visibleColor = resolveVisibleStrokeColor(meta.color, backgroundColor);
+      const effectiveOpacity =
+        meta.tool === 'pencil' ? Math.min(1, meta.opacity * 0.78) : meta.opacity;
 
       if (!liveShapeRef.current) {
         liveShapeRef.current = new Konva.Shape({
           fill: visibleColor,
-          opacity: meta.opacity,
+          opacity: effectiveOpacity,
           listening: false,
           perfectDrawEnabled: false,
           sceneFunc: (ctx, shape) => {
@@ -141,7 +146,7 @@ export function useLiveDrawing({
         layer.add(liveShapeRef.current);
       } else {
         liveShapeRef.current.fill(visibleColor);
-        liveShapeRef.current.opacity(meta.opacity);
+        liveShapeRef.current.opacity(effectiveOpacity);
       }
       layer.batchDraw();
     });
@@ -171,6 +176,7 @@ export function useLiveDrawing({
       hasRealPressureRef.current = hasRealPressure;
       pointsRef.current = [point];
       strokeMetaRef.current = {
+        tool: toolState.writingTool,
         color: toolState.color,
         width: toolState.strokeWidth,
         opacity: toolState.opacity,
@@ -251,7 +257,7 @@ export function useLiveDrawing({
       const stroke: Stroke = {
         id: createId(),
         type: 'stroke',
-        tool: 'pen',
+        tool: meta.tool,
         x: 0,
         y: 0,
         rotation: 0,

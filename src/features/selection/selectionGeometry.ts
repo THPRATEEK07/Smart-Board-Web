@@ -69,7 +69,8 @@ export function getElementBounds(element: BoardElement): RectBox {
       };
     }
     case 'shape':
-    case 'image': {
+    case 'image':
+    case 'text': {
       const pad =
         element.type === 'shape'
           ? Math.max(element.strokeWidth / 2, 6) *
@@ -138,7 +139,8 @@ export function hitTestElement(
       return doesStrokeHitPoint(element, localPoint, localExtra);
     }
     case 'shape':
-    case 'image': {
+    case 'image':
+    case 'text': {
       const localPoint = transformWorldToLocal(worldPoint, element);
       const pad = Math.max(
         element.type === 'image' ? 4 : 10,
@@ -206,6 +208,7 @@ export function doesElementIntersectLasso(
       );
     case 'shape':
     case 'image':
+    case 'text':
       return (
         isPointInPolygon(transformLocalToWorld({ x: 0, y: 0 }, element), polygon) ||
         isPointInPolygon(

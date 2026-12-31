@@ -18,10 +18,15 @@ export const StrokeShape = memo(function StrokeShape({
     return getStrokeOutline(stroke.points, stroke.width, {
       simulatePressure: !hasPressure,
       last: true,
+      tool: stroke.tool,
     });
-  }, [stroke.points, stroke.width]);
+  }, [stroke.points, stroke.tool, stroke.width]);
 
   const visibleColor = resolveVisibleStrokeColor(stroke.color, backgroundColor);
+  const effectiveOpacity =
+    stroke.tool === 'pencil'
+      ? Math.min(1, stroke.opacity * 0.78)
+      : stroke.opacity;
 
   return (
     <Shape
@@ -31,7 +36,7 @@ export const StrokeShape = memo(function StrokeShape({
       scaleX={stroke.scaleX}
       scaleY={stroke.scaleY}
       fill={visibleColor}
-      opacity={stroke.opacity}
+      opacity={effectiveOpacity}
       listening={false}
       perfectDrawEnabled={false}
       sceneFunc={(ctx, shape) => {

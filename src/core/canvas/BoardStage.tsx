@@ -18,6 +18,7 @@ export interface BoardStageProps {
   compact?: boolean;
   fitVersion?: number;
   onResetPanels?: () => void;
+  onStylusAutoEnabled?: () => void;
   committedChildren?: React.ReactNode;
   selectionChildren?: React.ReactNode;
   liveLayerRef?: React.RefObject<Konva.Layer | null>;
@@ -65,6 +66,7 @@ export function BoardStage({
   compact = false,
   fitVersion = 0,
   onResetPanels,
+  onStylusAutoEnabled,
   committedChildren,
   selectionChildren,
   liveLayerRef,
@@ -90,6 +92,7 @@ export function BoardStage({
   const panPointerIdRef = useRef<number | null>(null);
   const lastPanPointRef = useRef<Point2D | null>(null);
   const activeTouchPointersRef = useRef<Map<number, Point2D>>(new Map());
+  const activeStylusIdRef = useRef<number | null>(null);
   const lastPinchRef = useRef<PinchState | null>(null);
   const isPinchingRef = useRef(false);
 
@@ -167,8 +170,21 @@ export function BoardStage({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    const toolState = useToolStore.getState();
+
+    // Auto-enable palm rejection the first time a real stylus touches the screen.
+    if (event.pointerType === 'pen') {
+      activeStylusIdRef.current = event.pointerId;
+      if (!toolState.fingerModeManuallySet && toolState.drawWithFinger) {
+        toolState.setDrawWithFinger(false, false);
+        onStylusAutoEnabled?.();
+      }
+    }
 
     if (event.pointerType === 'touch') {
+      // Ignore palm/finger touches completely while a stylus is actively writing.
+      if (activeStylusIdRef.current !== null) return;
+
       activeTouchPointersRef.current.set(event.pointerId, point);
       if (activeTouchPointersRef.current.size >= 2) {
         // Two fingers always pan/zoom and cancel any just-started stroke.
@@ -176,6 +192,17 @@ export function BoardStage({
         panPointerIdRef.current = null;
         lastPinchRef.current = getTwoPointerInfo(activeTouchPointersRef.current);
         onStagePointerCancel?.(event);
+        return;
+      }
+
+      // Palm rejection mode: single finger scrolls/pans instead of drawing/erasing.
+      if (
+        !toolState.drawWithFinger &&
+        (toolState.activeTool === 'pen' || toolState.activeTool === 'eraser')
+      ) {
+        el.setPointerCapture?.(event.pointerId);
+        panPointerIdRef.current = event.pointerId;
+        lastPanPointRef.current = point;
         return;
       }
     }
@@ -236,6 +263,10 @@ export function BoardStage({
     if (!el) return;
     const rect = el.getBoundingClientRect();
 
+    if (event.pointerType === 'pen' && activeStylusIdRef.current === event.pointerId) {
+      activeStylusIdRef.current = null;
+    }
+
     if (event.pointerType === 'touch') {
       activeTouchPointersRef.current.delete(event.pointerId);
       if (activeTouchPointersRef.current.size < 2) {
@@ -265,7 +296,9 @@ export function BoardStage({
       ? 'cursor-grab active:cursor-grabbing'
       : activeTool === 'select'
         ? 'cursor-default'
-        : 'cursor-crosshair';
+        : activeTool === 'text'
+          ? 'cursor-text'
+          : 'cursor-crosshair';
 
   return (
     <div className="relative h-full w-full overflow-hidden">

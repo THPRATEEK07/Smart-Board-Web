@@ -23,7 +23,7 @@ export const baseElementSchema = z.object({
 
 export const strokeSchema = baseElementSchema.extend({
   type: z.literal('stroke'),
-  tool: z.literal('pen'),
+  tool: z.enum(['pen', 'pencil', 'marker', 'highlighter']),
   color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
   width: z.number().finite().positive().max(400),
   points: z.array(strokePointSchema).min(1),
@@ -99,6 +99,16 @@ export const imageElementSchema = baseElementSchema.extend({
   crop: imageCropSchema.optional(),
 });
 
+export const textElementSchema = baseElementSchema.extend({
+  type: z.literal('text'),
+  text: z.string().max(10000),
+  width: z.number().finite().positive().max(10000),
+  height: z.number().finite().positive().max(10000),
+  fontSize: z.number().finite().min(8).max(400),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
+  align: z.enum(['left', 'center', 'right']).optional(),
+});
+
 export const backupAssetSchema = z.object({
   id: z.string().min(1),
   mimeType: z.string().min(1).max(100),
@@ -112,6 +122,7 @@ export const boardElementSchema = z.discriminatedUnion('type', [
   strokeSchema,
   shapeSchema,
   imageElementSchema,
+  textElementSchema,
 ]);
 
 export const backgroundSchema = z.object({

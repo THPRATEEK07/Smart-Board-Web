@@ -19,6 +19,7 @@ function deepCloneElement(el: BoardElement): BoardElement {
         points: el.points.map((pt) => ({ ...pt })),
       };
     case 'shape':
+    case 'text':
       return { ...el };
     case 'image':
       return el.crop ? { ...el, crop: { ...el.crop } } : { ...el };

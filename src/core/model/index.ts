@@ -20,6 +20,7 @@ export {
   type Stroke,
   type StrokePoint,
   type StrokeTool,
+  type TextElement,
 } from './types';
 export {
   backgroundSchema,
@@ -36,5 +37,6 @@ export {
   slideSchema,
   strokePointSchema,
   strokeSchema,
+  textElementSchema,
   type ParseResult,
 } from './schema';

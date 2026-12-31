@@ -37,10 +37,21 @@ export function PropertiesPanel({
 }: PropertiesPanelProps) {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const activeTool = useToolStore((state) => state.activeTool);
+  const writingTool = useToolStore((state) => state.writingTool);
   const color = useToolStore((state) => state.color);
   const strokeWidth = useToolStore((state) => state.strokeWidth);
+  const opacity = useToolStore((state) => state.opacity);
+  const drawWithFinger = useToolStore((state) => state.drawWithFinger);
+  const eraserMode = useToolStore((state) => state.eraserMode);
+  const eraserSize = useToolStore((state) => state.eraserSize);
+  const setActiveTool = useToolStore((state) => state.setActiveTool);
+  const setWritingTool = useToolStore((state) => state.setWritingTool);
   const setColor = useToolStore((state) => state.setColor);
   const setStrokeWidth = useToolStore((state) => state.setStrokeWidth);
+  const setOpacity = useToolStore((state) => state.setOpacity);
+  const setDrawWithFinger = useToolStore((state) => state.setDrawWithFinger);
+  const setEraserMode = useToolStore((state) => state.setEraserMode);
+  const setEraserSize = useToolStore((state) => state.setEraserSize);
   const setSlideBackground = useDocumentStore((state) => state.setSlideBackground);
 
   const visibleSwatches = getVisibleInkSwatches(backgroundColor);
@@ -70,8 +81,44 @@ export function PropertiesPanel({
     <div className="flex flex-col gap-5">
       {activeTool === 'pen' ? (
         <>
+          <section aria-label="Writing style">
+            <h2 className="m-0 mb-2 text-base font-bold text-ink">Writing style</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {(['pen', 'pencil', 'marker', 'highlighter'] as const).map((style) => (
+                <button
+                  key={style}
+                  type="button"
+                  aria-pressed={writingTool === style}
+                  disabled={readOnly}
+                  onClick={() => setWritingTool(style)}
+                  className={cn(
+                    'min-h-11 cursor-pointer rounded-md border-2 px-2 text-sm capitalize',
+                    writingTool === style
+                      ? 'border-accent bg-accent-soft font-bold text-accent'
+                      : 'border-border bg-surface text-ink hover:bg-surface-hover',
+                  )}
+                >
+                  {style}
+                </button>
+              ))}
+            </div>
+          </section>
+
           <section aria-label="Ink colour">
-            <h2 className="m-0 mb-2 text-base font-bold text-ink">Ink colour</h2>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="m-0 text-base font-bold text-ink">Ink colour</h2>
+              <label className="flex cursor-pointer items-center gap-1.5 text-sm text-ink-muted">
+                <span>Custom</span>
+                <input
+                  type="color"
+                  aria-label="Custom ink colour"
+                  value={color}
+                  disabled={readOnly}
+                  onChange={(e) => setColor(e.target.value)}
+                  className="h-8 w-10 cursor-pointer rounded border border-border bg-surface p-0.5"
+                />
+              </label>
+            </div>
             <div className="grid grid-cols-4 gap-2">
               {visibleSwatches.map((swatch) => {
                 const selected = color.toLowerCase() === swatch.hex.toLowerCase();
@@ -144,13 +191,129 @@ export function PropertiesPanel({
               })}
             </div>
           </section>
+
+          <section aria-label="Opacity and palm rejection" className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="flex items-center justify-between font-bold text-ink">
+                <span>Opacity</span>
+                <span className="font-normal text-ink-muted">
+                  {Math.round(opacity * 100)}%
+                </span>
+              </span>
+              <input
+                type="range"
+                aria-label="Ink opacity"
+                min={15}
+                max={100}
+                step={5}
+                value={Math.round(opacity * 100)}
+                disabled={readOnly}
+                onChange={(e) => setOpacity(Number(e.target.value) / 100)}
+                className="h-2 w-full cursor-pointer accent-accent"
+              />
+            </label>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={drawWithFinger}
+              onClick={() => setDrawWithFinger(!drawWithFinger, true)}
+              className={cn(
+                'flex min-h-12 w-full cursor-pointer items-center justify-between rounded-md border px-3 text-sm',
+                drawWithFinger
+                  ? 'border-border bg-surface text-ink hover:bg-surface-hover'
+                  : 'border-accent bg-accent-soft font-bold text-accent',
+              )}
+            >
+              <span>Draw with finger</span>
+              <span className="font-bold">{drawWithFinger ? 'On' : 'Off'}</span>
+            </button>
+          </section>
         </>
       ) : null}
 
+      <section aria-label="Extra tools" className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          aria-pressed={activeTool === 'laser'}
+          onClick={() => setActiveTool('laser')}
+          className={cn(
+            'min-h-11 cursor-pointer rounded-md border-2 px-2 text-sm',
+            activeTool === 'laser'
+              ? 'border-accent bg-accent-soft font-bold text-accent'
+              : 'border-border bg-surface text-ink hover:bg-surface-hover',
+          )}
+        >
+          Laser pointer
+        </button>
+        <button
+          type="button"
+          aria-pressed={activeTool === 'text'}
+          disabled={readOnly}
+          onClick={() => setActiveTool('text')}
+          className={cn(
+            'min-h-11 cursor-pointer rounded-md border-2 px-2 text-sm',
+            activeTool === 'text'
+              ? 'border-accent bg-accent-soft font-bold text-accent'
+              : 'border-border bg-surface text-ink hover:bg-surface-hover',
+          )}
+        >
+          Text box
+        </button>
+      </section>
+
       {activeTool === 'eraser' ? (
-        <p className="m-0 text-base text-ink-muted">
-          Drag across a stroke to remove it. Tap Undo if you change your mind.
-        </p>
+        <section aria-label="Eraser mode" className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              aria-pressed={eraserMode === 'stroke'}
+              onClick={() => setEraserMode('stroke')}
+              className={cn(
+                'min-h-11 cursor-pointer rounded-md border-2 px-2 text-sm',
+                eraserMode === 'stroke'
+                  ? 'border-accent bg-accent-soft font-bold text-accent'
+                  : 'border-border bg-surface text-ink hover:bg-surface-hover',
+              )}
+            >
+              Whole stroke
+            </button>
+            <button
+              type="button"
+              aria-pressed={eraserMode === 'partial'}
+              onClick={() => setEraserMode('partial')}
+              className={cn(
+                'min-h-11 cursor-pointer rounded-md border-2 px-2 text-sm',
+                eraserMode === 'partial'
+                  ? 'border-accent bg-accent-soft font-bold text-accent'
+                  : 'border-border bg-surface text-ink hover:bg-surface-hover',
+              )}
+            >
+              Part of stroke
+            </button>
+          </div>
+          {eraserMode === 'partial' ? (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="flex items-center justify-between font-bold text-ink">
+                <span>Eraser size</span>
+                <span className="font-normal text-ink-muted">{eraserSize}px</span>
+              </span>
+              <input
+                type="range"
+                aria-label="Eraser size"
+                min={10}
+                max={90}
+                step={2}
+                value={eraserSize}
+                onChange={(e) => setEraserSize(Number(e.target.value))}
+                className="h-2 w-full cursor-pointer accent-accent"
+              />
+            </label>
+          ) : (
+            <p className="m-0 text-sm text-ink-muted">
+              Drag across a stroke to remove it. Tap Undo if you change your mind.
+            </p>
+          )}
+        </section>
       ) : null}
 
       {activeTool === 'hand' ? (

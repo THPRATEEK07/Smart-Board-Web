@@ -1,7 +1,7 @@
 import { DEFAULT_BACKGROUND_COLOR } from '../../shared/tokens/palette';
 import { createId } from '../../shared/utils/id';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const DEFAULT_SLIDE_WIDTH = 1920;
 export const DEFAULT_SLIDE_HEIGHT = 1080;
 
@@ -19,7 +19,7 @@ export interface StrokePoint {
   tiltY?: number;
 }
 
-export type StrokeTool = 'pen';
+export type StrokeTool = 'pen' | 'pencil' | 'marker' | 'highlighter';
 
 export type ShapeKind =
   // Lines
@@ -116,6 +116,16 @@ export interface BoardImageElement extends BaseElement {
   crop?: ImageCrop;
 }
 
+export interface TextElement extends BaseElement {
+  type: 'text';
+  text: string;
+  width: number;
+  height: number;
+  fontSize: number;
+  color: string;
+  align?: 'left' | 'center' | 'right';
+}
+
 export interface BackupAsset {
   id: string;
   mimeType: string;
@@ -124,10 +134,8 @@ export interface BackupAsset {
 
 /**
  * Discriminated union of board elements.
- * Additional types (TextBox in P2.E, Graph/Equation in P6)
- * are added in their phases with migrations when needed.
  */
-export type BoardElement = Stroke | ShapeElement | BoardImageElement;
+export type BoardElement = Stroke | ShapeElement | BoardImageElement | TextElement;
 
 export interface Background {
   type: 'solid';

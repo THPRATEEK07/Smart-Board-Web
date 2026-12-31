@@ -49,8 +49,8 @@ export function HelpDialog({ open, onOpenChange }: HelpDialogProps) {
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Help & quick guide"
-      description="Plain-English tips for teaching smoothly on a laptop, panel, tablet, or phone."
+      title="SKETORA help & quick guide"
+      description="Plain-English tips for teaching smoothly on a laptop, panel, tablet, or phone. A product of Wavesites."
       className="max-w-xl"
     >
       <div className="flex max-h-[68dvh] flex-col gap-4 overflow-y-auto pr-1">

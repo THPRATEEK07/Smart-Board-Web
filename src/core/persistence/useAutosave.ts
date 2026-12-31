@@ -207,7 +207,7 @@ export function useAutosave() {
 
   const downloadBackup = useCallback(async () => {
     if (corruptedDataRef.current !== null) {
-      downloadBackupFile(corruptedDataRef.current, 'smartboard-recovery.json');
+      downloadBackupFile(corruptedDataRef.current, 'sketora-recovery.json');
       return;
     }
     const state = useDocumentStore.getState();
@@ -227,7 +227,7 @@ export function useAutosave() {
       .replace(/(^-|-$)/g, '');
     downloadBackupFile(
       { project: state.project, slides, ...(assets.length > 0 ? { assets } : {}) },
-      `${safeName || 'smartboard'}-backup.json`,
+      `${safeName || 'sketora'}-backup.json`,
     );
   }, []);
 

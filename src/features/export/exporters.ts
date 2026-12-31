@@ -16,7 +16,7 @@ function safeFileStem(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
-  return cleaned || 'smartboard';
+  return cleaned || 'sketora';
 }
 
 function triggerDownload(blob: Blob, filename: string): void {

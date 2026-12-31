@@ -24,7 +24,7 @@ test('Phase 7: welcome tip dismisses, Help dialog opens, and button size option 
   } else {
     await page.getByRole('button', { name: 'Help', exact: true }).click();
   }
-  await expect(page.getByRole('dialog', { name: 'Help & quick guide' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'SKETORA help & quick guide' })).toBeVisible();
   if (testInfo.project.name === 'desktop') {
     await page.screenshot({ path: 'test-results/p7-help-dialog.png' });
   }

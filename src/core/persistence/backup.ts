@@ -18,7 +18,7 @@ export function parseBackupAsNewCopy(rawText: string): ParseResult<ProjectDocume
   if (!rawText.trim()) {
     return {
       ok: false,
-      error: 'That file is empty. Please choose a Smartboard backup file.',
+      error: 'That file is empty. Please choose a SKETORA backup file.',
     };
   }
 
@@ -29,7 +29,7 @@ export function parseBackupAsNewCopy(rawText: string): ParseResult<ProjectDocume
     return {
       ok: false,
       error:
-        'Could not open that file because it is damaged or not a Smartboard backup.',
+        'Could not open that file because it is damaged or not a SKETORA backup.',
     };
   }
 

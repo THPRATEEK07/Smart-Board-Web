@@ -91,12 +91,25 @@ export interface ShapeElement extends BaseElement {
   arm2AngleDeg?: number;
 }
 
+export interface ImageCrop {
+  /** Normalized [0..1] fraction from left edge of the original image. */
+  x: number;
+  /** Normalized [0..1] fraction from top edge of the original image. */
+  y: number;
+  /** Normalized (0..1] fraction of the original image width. */
+  width: number;
+  /** Normalized (0..1] fraction of the original image height. */
+  height: number;
+}
+
 export interface BoardImageElement extends BaseElement {
   type: 'image';
   assetId: string;
   width: number;
   height: number;
   alt?: string;
+  /** Optional non-destructive crop in normalized [0..1] original image coordinates. */
+  crop?: ImageCrop;
 }
 
 export interface BackupAsset {

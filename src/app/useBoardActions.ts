@@ -5,7 +5,7 @@ import {
   commitSlideElementsChange,
   recordElementsSnapshotEntry,
 } from '../core/history/historyStore';
-import type { BoardElement, ShapeKind, Stroke } from '../core/model';
+import type { BoardElement, ImageCrop, ShapeKind, Stroke } from '../core/model';
 import {
   useDocumentStore,
   useToolStore,
@@ -13,6 +13,7 @@ import {
   type DeletedSlideInfo,
 } from '../core/store';
 import { useSelectionController } from '../features/selection/useSelectionController';
+import { applyCropToImageElement } from '../features/images/cropGeometry';
 import {
   createCenteredImageElement,
   processImageFile,
@@ -242,12 +243,34 @@ export function useBoardActions({
     [activeSlideId, readOnly, selection],
   );
 
+  const handleApplyImageCrop = useCallback(
+    (elementId: string, crop: ImageCrop) => {
+      if (readOnly) return;
+      commitSlideElementsChange(activeSlideId, (draft) => {
+        const target = draft.find((el) => el.id === elementId);
+        if (!target || target.type !== 'image') return;
+        const updated = applyCropToImageElement(target, crop);
+        target.x = updated.x;
+        target.y = updated.y;
+        target.width = updated.width;
+        target.height = updated.height;
+        if (updated.crop) {
+          target.crop = updated.crop;
+        } else {
+          delete target.crop;
+        }
+      });
+    },
+    [activeSlideId, readOnly],
+  );
+
   return {
     currentIndex,
     totalPages: slideIds.length,
     navigateByDelta,
     handleAddShape,
     handleAddImageFile,
+    handleApplyImageCrop,
     handleDeleteSlide,
     liveLayerRef: drawing.liveLayerRef,
     onStagePointerDown,

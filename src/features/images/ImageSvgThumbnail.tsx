@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { BoardImageElement } from '../../core/model';
 import { getAssetUrl, getCachedAssetUrl } from '../../core/persistence/assets';
+import { isFullCrop } from './cropGeometry';
 
 export interface ImageSvgThumbnailProps {
   element: BoardImageElement;
@@ -33,6 +34,35 @@ export function ImageSvgThumbnail({ element }: ImageSvgThumbnailProps) {
         fill="#E5E7EB"
         opacity={element.opacity}
       />
+    );
+  }
+
+  if (element.crop && !isFullCrop(element.crop)) {
+    const c = element.crop;
+    const imgW = element.width / c.width;
+    const imgH = element.height / c.height;
+    const imgX = (-c.x / c.width) * element.width;
+    const imgY = (-c.y / c.height) * element.height;
+    return (
+      <g transform={transform} opacity={element.opacity}>
+        <svg
+          x={0}
+          y={0}
+          width={element.width}
+          height={element.height}
+          viewBox={`0 0 ${element.width} ${element.height}`}
+          overflow="hidden"
+        >
+          <image
+            href={url}
+            x={imgX}
+            y={imgY}
+            width={imgW}
+            height={imgH}
+            preserveAspectRatio="none"
+          />
+        </svg>
+      </g>
     );
   }
 

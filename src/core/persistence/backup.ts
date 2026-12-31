@@ -66,7 +66,12 @@ export function cloneAsNewProjectCopy(source: ProjectDocument): ProjectDocument 
       elements: slide.elements.map((element) => {
         if (element.type === 'image') {
           const remapped = assetIdMap.get(element.assetId) ?? element.assetId;
-          return { ...element, id: createId(), assetId: remapped };
+          return {
+            ...element,
+            id: createId(),
+            assetId: remapped,
+            ...(element.crop ? { crop: { ...element.crop } } : {}),
+          };
         }
         return { ...element, id: createId() };
       }),

@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { BoardStage } from '../core/canvas/BoardStage';
 import { StrokeShape } from '../core/canvas/StrokeShape';
 import { assertNever, type Slide } from '../core/model';
 import { useViewportStore } from '../core/store';
+import { ImageCropModal } from '../features/images/ImageCropModal';
 import { ImageNode } from '../features/images/ImageNode';
 import { getSelectionBounds } from '../features/selection/selectionGeometry';
 import { SelectionMenu } from '../features/selection/SelectionMenu';
@@ -31,6 +33,7 @@ export function SlideBoard({
   const scale = useViewportStore((state) => state.scale);
   const offsetX = useViewportStore((state) => state.offsetX);
   const offsetY = useViewportStore((state) => state.offsetY);
+  const [croppingImageId, setCroppingImageId] = useState<string | null>(null);
 
   const selectedSet = new Set(actions.selection.selectedIds);
   const selectedElements = slide.elements.filter((el) => selectedSet.has(el.id));
@@ -39,6 +42,14 @@ export function SlideBoard({
   const selectedAngle =
     singleSelected && singleSelected.type === 'shape' && singleSelected.shape === 'angle'
       ? singleSelected
+      : null;
+  const selectedImage =
+    singleSelected && singleSelected.type === 'image' ? singleSelected : null;
+  const croppingImage =
+    croppingImageId && !readOnly
+      ? (slide.elements.find(
+          (el) => el.id === croppingImageId && el.type === 'image',
+        ) ?? null)
       : null;
 
   // Render images behind strokes & shapes so teachers can always write over images.
@@ -95,7 +106,7 @@ export function SlideBoard({
         })}
       />
 
-      {selectionBounds ? (
+      {selectionBounds && !croppingImage ? (
         <SelectionMenu
           bounds={selectionBounds}
           viewport={{ scale, offsetX, offsetY }}
@@ -105,6 +116,22 @@ export function SlideBoard({
           onPaste={actions.selection.pasteClipboard}
           onDuplicate={actions.selection.duplicateSelected}
           onDelete={actions.selection.deleteSelected}
+          onCrop={
+            selectedImage && !readOnly
+              ? () => setCroppingImageId(selectedImage.id)
+              : undefined
+          }
+        />
+      ) : null}
+
+      {croppingImage && croppingImage.type === 'image' ? (
+        <ImageCropModal
+          element={croppingImage}
+          onApply={(crop) => {
+            actions.handleApplyImageCrop(croppingImage.id, crop);
+            setCroppingImageId(null);
+          }}
+          onClose={() => setCroppingImageId(null)}
         />
       ) : null}
     </>

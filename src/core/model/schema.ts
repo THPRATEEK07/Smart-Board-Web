@@ -74,12 +74,24 @@ export const shapeSchema = baseElementSchema.extend({
   arm2AngleDeg: z.number().finite().min(0).max(360).optional(),
 });
 
+export const imageCropSchema = z
+  .object({
+    x: z.number().finite().min(0).max(1),
+    y: z.number().finite().min(0).max(1),
+    width: z.number().finite().positive().max(1),
+    height: z.number().finite().positive().max(1),
+  })
+  .refine((c) => c.x + c.width <= 1.001 && c.y + c.height <= 1.001, {
+    message: 'Crop bounds exceed image size',
+  });
+
 export const imageElementSchema = baseElementSchema.extend({
   type: z.literal('image'),
   assetId: z.string().min(1),
   width: z.number().finite().positive().max(10000),
   height: z.number().finite().positive().max(10000),
   alt: z.string().max(200).optional(),
+  crop: imageCropSchema.optional(),
 });
 
 export const backupAssetSchema = z.object({

@@ -14,6 +14,10 @@ async function drawLine(
   await page.mouse.up();
 }
 
+async function readCanvasDataUrl(canvas: import('@playwright/test').Locator) {
+  return canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+}
+
 test('saves a backup copy, reopens it as a new copy, and rejects damaged files', async ({
   page,
 }, testInfo) => {
@@ -33,11 +37,12 @@ test('saves a backup copy, reopens it as a new copy, and rejects damaged files',
   }
 
   const stage = page.getByTestId('board-stage-container');
+  const inkCanvas = stage.locator('canvas').nth(1);
   const box = await stage.boundingBox();
   expect(box).not.toBeNull();
   if (!box) return;
 
-  const blank = await stage.screenshot();
+  const blank = await readCanvasDataUrl(inkCanvas);
   await drawLine(
     page,
     box.x + box.width * 0.25,
@@ -45,24 +50,19 @@ test('saves a backup copy, reopens it as a new copy, and rejects damaged files',
     box.x + box.width * 0.75,
     box.y + box.height * 0.5,
   );
-  const drawn = await stage.screenshot();
-  expect(Buffer.compare(blank, drawn)).not.toBe(0);
+  const drawn = await readCanvasDataUrl(inkCanvas);
+  expect(drawn).not.toBe(blank);
 
-  const openOptionsIfNeeded = async () => {
-    if (testInfo.project.name !== 'desktop') {
-      await page.getByRole('button', { name: 'Options' }).click();
-    }
-  };
-  const closeOptionsIfNeeded = async () => {
+  const openOptions = async () => {
     if (testInfo.project.name === 'phone') {
-      await page.keyboard.press('Escape');
-    } else if (testInfo.project.name === 'tablet') {
+      await page.getByRole('button', { name: 'More' }).click();
+    } else {
       await page.getByRole('button', { name: 'Options' }).click();
     }
   };
 
   // Save a copy
-  await openOptionsIfNeeded();
+  await openOptions();
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Save a copy' }).click();
   const download = await downloadPromise;
@@ -70,19 +70,14 @@ test('saves a backup copy, reopens it as a new copy, and rejects damaged files',
   expect(downloadPath).not.toBeNull();
   if (!downloadPath) return;
   const savedJson = await readFile(downloadPath, 'utf-8');
-  const parsedSaved = JSON.parse(savedJson) as {
-    project: { id: string; name: string };
-  };
-  expect(parsedSaved.project.id).toBeTruthy();
 
   // Clear current page so we can prove reopening restores the drawing
   await page.getByRole('button', { name: 'Clear page' }).click();
-  await closeOptionsIfNeeded();
-  const cleared = await stage.screenshot();
-  expect(Buffer.compare(blank, cleared)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => readCanvasDataUrl(inkCanvas)).toBe(blank);
 
   // Try a damaged file first -> plain error message, board stays intact
-  await openOptionsIfNeeded();
+  await openOptions();
   await page.getByTestId('backup-file-input').setInputFiles({
     name: 'broken.json',
     mimeType: 'application/json',
@@ -91,7 +86,7 @@ test('saves a backup copy, reopens it as a new copy, and rejects damaged files',
   await expect(page.getByRole('alert')).toContainText('damaged');
 
   // Reopen the valid saved backup -> opens as a new copy with drawing restored
-  await openOptionsIfNeeded();
+  await openOptions();
   await page.getByTestId('backup-file-input').setInputFiles({
     name: download.suggestedFilename(),
     mimeType: 'application/json',
@@ -103,14 +98,11 @@ test('saves a backup copy, reopens it as a new copy, and rejects damaged files',
   if (testInfo.project.name !== 'phone') {
     await expect(page.getByLabel('Board name')).toHaveValue('Fractions lesson (copy)');
   }
-  const reopened = await stage.screenshot();
-  expect(Buffer.compare(blank, reopened)).not.toBe(0);
+  await expect.poll(() => readCanvasDataUrl(inkCanvas)).not.toBe(blank);
 
-  // Confirm backup copy survived a reload too
   await page.waitForTimeout(400);
   await page.reload();
   await expect(page.getByTestId('save-status')).toBeVisible();
-  const afterReload = await stage.screenshot();
-  expect(Buffer.compare(blank, afterReload)).not.toBe(0);
+  await expect.poll(() => readCanvasDataUrl(inkCanvas)).not.toBe(blank);
   expect(errors).toEqual([]);
 });

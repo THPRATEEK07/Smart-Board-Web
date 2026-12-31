@@ -47,16 +47,11 @@ test('reload restores drawn stroke, board name, and added page', async ({
   const drawn = await stage.screenshot();
   expect(Buffer.compare(blank, drawn)).not.toBe(0);
 
-  if (testInfo.project.name !== 'desktop') {
-    await page.getByRole('button', { name: 'Pages' }).click();
-  }
-  await page.getByRole('button', { name: 'Add page' }).click();
-  if (testInfo.project.name !== 'desktop') {
-    await page.getByRole('button', { name: 'Pages' }).click();
-  }
+  await page.getByRole('button', { name: 'Pages' }).click();
+  await page.getByRole('button', { name: 'Add page' }).first().click();
+  await page.getByRole('button', { name: 'Pages' }).click();
   await expect(page.getByRole('button', { name: 'Open page 2' })).toBeVisible();
 
-  // Wait for debounced autosave (~1s) to finish
   await page.waitForTimeout(1400);
   if (testInfo.project.name !== 'phone') {
     await expect(page.getByTestId('save-status')).toContainText('Saved');
@@ -69,9 +64,7 @@ test('reload restores drawn stroke, board name, and added page', async ({
     await expect(page.getByLabel('Board name')).toHaveValue('Science Chapter 3');
   }
 
-  if (testInfo.project.name !== 'desktop') {
-    await page.getByRole('button', { name: 'Pages' }).click();
-  }
+  await page.getByRole('button', { name: 'Pages' }).click();
   await expect(page.getByRole('button', { name: 'Open page 2' })).toBeVisible();
   await page.getByRole('button', { name: 'Open page 1' }).click();
   const afterReload = await stage.screenshot();
@@ -82,10 +75,7 @@ test('reload restores drawn stroke, board name, and added page', async ({
 test('closing the tab mid-stroke keeps previously saved work intact', async ({
   context,
 }, testInfo) => {
-  test.skip(
-    testInfo.project.name !== 'desktop',
-    'Run multi-tab / mid-stroke once on desktop',
-  );
+  test.skip(testInfo.project.name !== 'desktop', 'Run multi-tab / mid-stroke once on desktop');
 
   const tab1 = await context.newPage();
   await tab1.goto('/');
@@ -107,12 +97,9 @@ test('closing the tab mid-stroke keeps previously saved work intact', async ({
   await tab1.waitForTimeout(1400);
   await expect(tab1.getByTestId('save-status')).toContainText('Saved');
 
-  // Begin a second stroke WITHOUT releasing mouse (mid-stroke close)
   await tab1.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.6);
   await tab1.mouse.down();
-  await tab1.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, {
-    steps: 5,
-  });
+  await tab1.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6, { steps: 5 });
   await tab1.close();
 
   const tab2 = await context.newPage();
@@ -129,10 +116,7 @@ test('closing the tab mid-stroke keeps previously saved work intact', async ({
 test('opening a second tab on the same project opens it view only', async ({
   context,
 }, testInfo) => {
-  test.skip(
-    testInfo.project.name !== 'desktop',
-    'Run two-tab lock test once on desktop',
-  );
+  test.skip(testInfo.project.name !== 'desktop', 'Run two-tab lock test once on desktop');
 
   const tab1 = await context.newPage();
   await tab1.goto('/');

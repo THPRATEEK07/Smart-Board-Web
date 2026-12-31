@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('renders the right layout mode with no console errors', async ({
-  page,
-}, testInfo) => {
+test('renders the right layout mode with no console errors', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
@@ -15,9 +13,11 @@ test('renders the right layout mode with no console errors', async ({
     await expect(page.getByRole('button', { name: 'Pages' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Redo' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Options' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'More' })).toBeVisible();
   } else {
     await expect(page.getByLabel('Board name')).toHaveValue('Untitled lesson');
+    await expect(page.getByTestId('pager-capsule')).toBeVisible();
+    await expect(page.getByTestId('floating-control-bar')).toBeVisible();
   }
 
   const root = page.locator('[data-layout]');

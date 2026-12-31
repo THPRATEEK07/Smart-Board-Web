@@ -1,21 +1,20 @@
-import { Play } from 'lucide-react';
+import { Menu, Play } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { redoCurrentSlide, undoCurrentSlide } from '../core/history/historyStore';
 import { readBackupFile } from '../core/persistence/backup';
 import { SaveStatusIndicator } from '../core/persistence/SaveStatus';
 import { useAutosave } from '../core/persistence/useAutosave';
 import { useDocumentStore, useToolStore, type DeletedSlideInfo } from '../core/store';
-import { PresentationBar } from '../features/present/PresentationBar';
 import { usePresentationKeys } from '../features/present/usePresentationKeys';
 import { usePresentationMode } from '../features/present/usePresentationMode';
 import { PagesSidebar } from '../features/slides/PagesSidebar';
+import { FloatingControlBar } from '../features/tools/FloatingControlBar';
 import { PropertiesPanel } from '../features/tools/PropertiesPanel';
-import { ToolRail } from '../features/tools/ToolRail';
 import { UndoRedoButtons } from '../features/tools/UndoRedoButtons';
 import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
 import { useLayoutMode } from '../shared/hooks/useLayoutMode';
-import { Button, Toast, type ToastTone } from '../shared/ui';
-import { AppShell } from './AppShell';
+import { Button, Sheet, Toast, type ToastTone } from '../shared/ui';
+import { cn } from '../shared/utils/cn';
 import { ProjectTitleInput } from './ProjectTitleInput';
 import { SlideBoard } from './SlideBoard';
 import { StatusBanner } from './StatusBanner';
@@ -28,6 +27,7 @@ interface NoticeState {
 
 export function App() {
   const layout = useLayoutMode();
+  const isPhone = layout === 'phone';
   const activeSlideId = useDocumentStore((state) => state.activeSlideId);
   const activeSlide = useDocumentStore((state) => state.slidesById[activeSlideId]);
   const restoreDeletedSlide = useDocumentStore((state) => state.restoreDeletedSlide);
@@ -37,10 +37,9 @@ export function App() {
   const readOnly = autosave.readOnly;
   const presentation = usePresentationMode();
 
-  const [resetSignal, setResetSignal] = useState(0);
   const [fitVersion, setFitVersion] = useState(0);
   const [pagesSheetOpen, setPagesSheetOpen] = useState(false);
-  const [propsSheetOpen, setPropsSheetOpen] = useState(false);
+  const [optionsSheetOpen, setOptionsSheetOpen] = useState(false);
   const [deletedInfo, setDeletedInfo] = useState<DeletedSlideInfo | null>(null);
   const [notice, setNotice] = useState<NoticeState | null>(null);
 
@@ -51,14 +50,13 @@ export function App() {
     onSlideDeleted: (removed) => {
       setNotice(null);
       setDeletedInfo(removed);
-      if (layout !== 'desktop') setPagesSheetOpen(false);
+      setPagesSheetOpen(false);
     },
   });
 
   const handleOpenCopyFile = useCallback(
     async (file: File) => {
-      // Close phone/tablet Options sheet so the toast announcement is never aria-hidden.
-      setPropsSheetOpen(false);
+      setOptionsSheetOpen(false);
       setPagesSheetOpen(false);
       setDeletedInfo(null);
 
@@ -110,63 +108,42 @@ export function App() {
     );
   }
 
-  const boardNode = (
-    <SlideBoard
-      slide={activeSlide}
-      compact={layout === 'phone'}
-      fitVersion={fitVersion}
-      showZoomControls={!presentation.isPresenting}
-      onResetPanels={() => {
-        setPagesSheetOpen(false);
-        setPropsSheetOpen(false);
-        setResetSignal((count) => count + 1);
-      }}
-      drawing={actions.drawing}
-    />
-  );
-
-  if (presentation.isPresenting) {
-    return (
-      <div
-        data-testid="presentation-mode"
-        className="fixed inset-0 h-dvh w-full overflow-hidden bg-canvas-surround"
-      >
-        {boardNode}
-        <PresentationBar
-          currentIndex={actions.currentIndex}
-          totalPages={actions.totalPages}
-          readOnly={readOnly}
-          onPrev={() => actions.navigateByDelta(-1)}
-          onNext={() => actions.navigateByDelta(1)}
-          onExit={handleExitPresentation}
-        />
-      </div>
-    );
-  }
-
   return (
-    <>
-      <AppShell
-        key={resetSignal}
-        layout={layout}
-        pagesSheetOpen={pagesSheetOpen}
-        onPagesSheetOpenChange={setPagesSheetOpen}
-        propertiesSheetOpen={propsSheetOpen}
-        onPropertiesSheetOpenChange={setPropsSheetOpen}
-        statusBanner={
-          <StatusBanner status={autosave.status} onDownloadBackup={autosave.downloadBackup} />
-        }
-        topBarLeft={
+    <div
+      data-layout={layout}
+      data-testid={presentation.isPresenting ? 'presentation-mode' : undefined}
+      className={cn(
+        'flex h-dvh w-full flex-col overflow-hidden bg-canvas-surround text-ink',
+        presentation.isPresenting && 'fixed inset-0',
+      )}
+    >
+      {!presentation.isPresenting ? (
+        <header
+          className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 pt-[env(safe-area-inset-top)]"
+          style={{ zIndex: 'var(--sb-z-topbar)' }}
+        >
           <div className="flex min-w-0 items-center gap-2">
-            {layout !== 'phone' ? <ProjectTitleInput readOnly={readOnly} /> : null}
-            <UndoRedoButtons slideId={activeSlideId} compact={layout === 'phone'} readOnly={readOnly} />
+            {isPhone ? (
+              <>
+                <Button
+                  variant="ghost"
+                  aria-label="Pages"
+                  onClick={() => setPagesSheetOpen(true)}
+                  className="px-3"
+                >
+                  <span>Pages</span>
+                </Button>
+                <UndoRedoButtons slideId={activeSlideId} compact readOnly={readOnly} />
+              </>
+            ) : (
+              <ProjectTitleInput readOnly={readOnly} />
+            )}
           </div>
-        }
-        topBarRight={
-          <div className="flex items-center gap-2">
+
+          <div className="flex shrink-0 items-center gap-2">
             <SaveStatusIndicator
               status={autosave.status}
-              compact={layout === 'phone'}
+              compact={isPhone}
               onDownloadBackup={autosave.downloadBackup}
             />
             <Button
@@ -174,44 +151,93 @@ export function App() {
               aria-label="Present"
               onClick={() => {
                 setPagesSheetOpen(false);
-                setPropsSheetOpen(false);
+                setOptionsSheetOpen(false);
                 void presentation.enter();
                 setFitVersion((v) => v + 1);
               }}
               className="px-3"
             >
               <Play className="h-5 w-5" aria-hidden="true" />
-              {layout === 'phone' ? null : <span>Present</span>}
+              {isPhone ? null : <span>Present</span>}
             </Button>
+            {!isPhone ? (
+              <Button
+                variant="ghost"
+                aria-label="Options"
+                onClick={() => setOptionsSheetOpen(true)}
+                className="px-3"
+              >
+                <Menu className="h-5 w-5" aria-hidden="true" />
+                <span>Options</span>
+              </Button>
+            ) : null}
           </div>
-        }
-        pagesPanel={
-          <PagesSidebar
-            readOnly={readOnly}
-            onSelectSlide={() => {
-              if (layout !== 'desktop') setPagesSheetOpen(false);
-            }}
-            onDeleteSlide={actions.handleDeleteSlide}
-          />
-        }
-        toolbar={
-          <ToolRail
-            orientation={layout === 'phone' ? 'horizontal' : 'vertical'}
-            readOnly={readOnly}
-          />
-        }
-        propertiesPanel={
-          <PropertiesPanel
-            slideId={activeSlideId}
-            backgroundColor={activeSlide.background.color}
-            elementCount={activeSlide.elements.length}
-            readOnly={readOnly}
-            onSaveCopy={autosave.downloadBackup}
-            onOpenCopyFile={(file) => void handleOpenCopyFile(file)}
-          />
-        }
-        board={boardNode}
+        </header>
+      ) : null}
+
+      {!presentation.isPresenting ? (
+        <StatusBanner status={autosave.status} onDownloadBackup={autosave.downloadBackup} />
+      ) : null}
+
+      <main className="relative min-h-0 flex-1 overflow-hidden">
+        <SlideBoard
+          slide={activeSlide}
+          compact={isPhone}
+          fitVersion={fitVersion}
+          showZoomControls={!presentation.isPresenting}
+          onResetPanels={() => {
+            setPagesSheetOpen(false);
+            setOptionsSheetOpen(false);
+            setFitVersion((v) => v + 1);
+          }}
+          drawing={actions.drawing}
+        />
+      </main>
+
+      <FloatingControlBar
+        slideId={activeSlideId}
+        backgroundColor={activeSlide.background.color}
+        elementCount={activeSlide.elements.length}
+        currentIndex={actions.currentIndex}
+        totalPages={actions.totalPages}
+        isPhone={isPhone}
+        isPresenting={presentation.isPresenting}
+        readOnly={readOnly}
+        onOpenPages={() => setPagesSheetOpen(true)}
+        onPrevPage={() => actions.navigateByDelta(-1)}
+        onNextPage={() => actions.navigateByDelta(1)}
+        onOpenMore={() => setOptionsSheetOpen(true)}
+        onExitPresent={handleExitPresentation}
       />
+
+      <Sheet
+        open={pagesSheetOpen}
+        onOpenChange={setPagesSheetOpen}
+        title="Pages"
+        side={isPhone ? 'bottom' : 'left'}
+      >
+        <PagesSidebar
+          readOnly={readOnly}
+          onSelectSlide={() => setPagesSheetOpen(false)}
+          onDeleteSlide={actions.handleDeleteSlide}
+        />
+      </Sheet>
+
+      <Sheet
+        open={optionsSheetOpen}
+        onOpenChange={setOptionsSheetOpen}
+        title="Options"
+        side={isPhone ? 'bottom' : 'right'}
+      >
+        <PropertiesPanel
+          slideId={activeSlideId}
+          backgroundColor={activeSlide.background.color}
+          elementCount={activeSlide.elements.length}
+          readOnly={readOnly}
+          onSaveCopy={autosave.downloadBackup}
+          onOpenCopyFile={(file) => void handleOpenCopyFile(file)}
+        />
+      </Sheet>
 
       {deletedInfo ? (
         <Toast
@@ -230,6 +256,6 @@ export function App() {
           onDismiss={() => setNotice(null)}
         />
       ) : null}
-    </>
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { SCHEMA_VERSION, type ProjectDocument } from './types';
+import { migrateProjectDocument } from './migrations';
+import { type ProjectDocument } from './types';
 
 export const strokePointSchema = z.object({
   x: z.number().finite(),
@@ -67,20 +68,14 @@ export type ParseResult<T> = { ok: true; data: T } | { ok: false; error: string 
  * Schema migrations will run here before validation when schemaVersion > 1.
  */
 export function parseProjectDocument(raw: unknown): ParseResult<ProjectDocument> {
-  if (typeof raw !== 'object' || raw === null) {
-    return { ok: false, error: 'Saved data is not an object.' };
+  const migrated = migrateProjectDocument(raw);
+  if (!migrated.ok) {
+    return migrated;
   }
 
-  const parsed = projectDocumentSchema.safeParse(raw);
+  const parsed = projectDocumentSchema.safeParse(migrated.data);
   if (!parsed.success) {
     return { ok: false, error: 'Saved data does not match the expected format.' };
-  }
-
-  if (parsed.data.project.schemaVersion > SCHEMA_VERSION) {
-    return {
-      ok: false,
-      error: 'This file was made by a newer version of the app.',
-    };
   }
 
   const slideIdSet = new Set(parsed.data.slides.map((slide) => slide.id));

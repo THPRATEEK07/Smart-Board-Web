@@ -13,6 +13,10 @@ async function drawLine(
   await page.mouse.up();
 }
 
+async function readCanvasDataUrl(canvas: import('@playwright/test').Locator) {
+  return canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+}
+
 test('draw, undo, redo, erase, and keep black stroke visible on black page', async ({
   page,
 }, testInfo) => {
@@ -24,43 +28,48 @@ test('draw, undo, redo, erase, and keep black stroke visible on black page', asy
 
   await page.goto('/');
   const stage = page.getByTestId('board-stage-container');
+  const inkCanvas = stage.locator('canvas').nth(1);
   const box = await stage.boundingBox();
   expect(box).not.toBeNull();
   if (!box) return;
 
-  const blank = await stage.screenshot();
+  const blank = await readCanvasDataUrl(inkCanvas);
 
   // Draw a stroke
   const yMid = box.y + box.height * 0.45;
   await drawLine(page, box.x + box.width * 0.2, yMid, box.x + box.width * 0.8, yMid);
-  const drawn = await stage.screenshot();
-  expect(Buffer.compare(blank, drawn)).not.toBe(0);
+  const drawn = await readCanvasDataUrl(inkCanvas);
+  expect(drawn).not.toBe(blank);
 
   // Undo returns to blank
   await page.getByRole('button', { name: 'Undo' }).click();
-  const undone = await stage.screenshot();
-  expect(Buffer.compare(blank, undone)).toBe(0);
+  await expect.poll(() => readCanvasDataUrl(inkCanvas)).toBe(blank);
 
   // Redo restores stroke
   await page.getByRole('button', { name: 'Redo' }).click();
-  const redone = await stage.screenshot();
-  expect(Buffer.compare(drawn, redone)).toBe(0);
+  await expect.poll(() => readCanvasDataUrl(inkCanvas)).toBe(drawn);
 
-  // Switch page background to Black; existing black stroke must remain visible!
-  if (testInfo.project.name !== 'desktop') {
-    await page.getByRole('button', { name: 'Options' }).click();
+  // Open Pen options popup / More sheet -> switch page background to Black
+  if (testInfo.project.name === 'phone') {
+    await page.getByRole('button', { name: 'More' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Pen', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Black page' }).click();
-  await expect(page.getByRole('button', { name: 'Black', exact: true })).toHaveCount(0);
   if (testInfo.project.name === 'phone') {
+    await expect(page.getByRole('button', { name: 'Black', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
-  } else if (testInfo.project.name === 'tablet') {
-    await page.getByRole('button', { name: 'Options' }).click();
+  } else {
+    // Popup auto-closes on pick; reopen to verify matching swatch is hidden.
+    await page.getByRole('button', { name: 'Pen', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Black', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
   }
   const onBlack = await stage.screenshot();
 
-  // Erase the stroke on the black page and verify canvas pixels changed (proving stroke was visible)
-  await page.getByRole('button', { name: 'Eraser' }).click();
+  // Erase the stroke on the black page (tapping Eraser opens its popup; pick board to close & erase)
+  await page.getByRole('button', { name: 'Eraser', exact: true }).click();
+  await page.keyboard.press('Escape');
   await drawLine(
     page,
     box.x + box.width * 0.5,
@@ -86,7 +95,7 @@ test('phone thickness check: Thin, Medium, and Thick strokes visible at fit and 
   if (!box) return;
 
   const chooseThickness = async (label: 'Thin' | 'Medium' | 'Thick') => {
-    await page.getByRole('button', { name: 'Options' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
     await page.getByRole('button', { name: label }).click();
     await page.keyboard.press('Escape');
   };

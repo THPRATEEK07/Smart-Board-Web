@@ -31,9 +31,9 @@ export function Toast({
       role={tone === 'danger' ? 'alert' : 'status'}
       aria-live={tone === 'danger' ? 'assertive' : 'polite'}
       className={cn(
-        'fixed bottom-4 left-1/2 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3',
+        'fixed top-16 left-1/2 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center justify-between gap-3',
         'rounded-lg border px-4 py-2 shadow-md',
-        'mb-[env(safe-area-inset-bottom)]',
+        'mt-[env(safe-area-inset-top)]',
         toneClasses[tone],
       )}
       style={{ zIndex: 'var(--sb-z-toast)' }}

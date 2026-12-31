@@ -24,7 +24,8 @@ export function ZoomControls({
       role="group"
       aria-label="Zoom and screen controls"
       className={cn(
-        'absolute right-3 bottom-3 flex items-center gap-1 rounded-lg border border-border bg-surface p-1 shadow-md',
+        'absolute right-3 flex items-center gap-1 rounded-lg border border-border bg-surface p-1 shadow-md',
+        compact ? 'bottom-20' : 'top-3',
       )}
       style={{ zIndex: 'var(--sb-z-toolbar)' }}
     >

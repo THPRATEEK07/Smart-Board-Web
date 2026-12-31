@@ -1,0 +1,190 @@
+import { Check, Trash2 } from 'lucide-react';
+import { commitSlideElementsChange } from '../../core/history/historyStore';
+import { useDocumentStore, useToolStore } from '../../core/store';
+import {
+  getContrastRatio,
+  getReadableDefaultInk,
+  getVisibleInkSwatches,
+  isDarkColor,
+  MIN_VISIBLE_CONTRAST_RATIO,
+} from '../../shared/tokens/contrast';
+import { BOARD_BACKGROUNDS, THICKNESS_PRESETS } from '../../shared/tokens/palette';
+import { Button } from '../../shared/ui';
+import { cn } from '../../shared/utils/cn';
+
+export interface PropertiesPanelProps {
+  slideId: string;
+  backgroundColor: string;
+  elementCount: number;
+  readOnly?: boolean;
+}
+
+export function PropertiesPanel({
+  slideId,
+  backgroundColor,
+  elementCount,
+  readOnly = false,
+}: PropertiesPanelProps) {
+  const activeTool = useToolStore((state) => state.activeTool);
+  const color = useToolStore((state) => state.color);
+  const strokeWidth = useToolStore((state) => state.strokeWidth);
+  const setColor = useToolStore((state) => state.setColor);
+  const setStrokeWidth = useToolStore((state) => state.setStrokeWidth);
+  const setSlideBackground = useDocumentStore((state) => state.setSlideBackground);
+
+  const visibleSwatches = getVisibleInkSwatches(backgroundColor);
+
+  const handleBackgroundChange = (nextBg: string) => {
+    setSlideBackground(slideId, nextBg);
+    if (getContrastRatio(color, nextBg) < MIN_VISIBLE_CONTRAST_RATIO) {
+      setColor(getReadableDefaultInk(nextBg));
+    }
+  };
+
+  const handleClearPage = () => {
+    commitSlideElementsChange(slideId, (draft) => {
+      draft.length = 0;
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      {activeTool === 'pen' ? (
+        <>
+          <section aria-label="Ink colour">
+            <h2 className="m-0 mb-2 text-base font-bold text-ink">Ink colour</h2>
+            <div className="grid grid-cols-4 gap-2">
+              {visibleSwatches.map((swatch) => {
+                const selected = color.toLowerCase() === swatch.hex.toLowerCase();
+                const checkColor = isDarkColor(swatch.hex) ? '#FFFFFF' : '#1B2028';
+                return (
+                  <button
+                    key={swatch.id}
+                    type="button"
+                    aria-label={swatch.label}
+                    aria-pressed={selected}
+                    disabled={readOnly}
+                    onClick={() => setColor(swatch.hex)}
+                    className={cn(
+                      'inline-flex min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-md border-2',
+                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                      'disabled:cursor-not-allowed disabled:opacity-50',
+                      selected
+                        ? 'border-accent shadow-sm ring-2 ring-accent'
+                        : 'border-border-strong hover:border-ink',
+                    )}
+                    style={{ backgroundColor: swatch.hex }}
+                  >
+                    {selected ? (
+                      <Check
+                        className="h-5 w-5"
+                        style={{ color: checkColor }}
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section aria-label="Line thickness">
+            <h2 className="m-0 mb-2 text-base font-bold text-ink">Thickness</h2>
+            <div className="flex flex-col gap-2">
+              {THICKNESS_PRESETS.map((preset) => {
+                const selected = strokeWidth === preset.width;
+                const dotSize = Math.round(preset.width * 0.75 + 4);
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={readOnly}
+                    onClick={() => setStrokeWidth(preset.width)}
+                    className={cn(
+                      'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-md border-2 px-3 text-base',
+                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                      'disabled:cursor-not-allowed disabled:opacity-50',
+                      selected
+                        ? 'border-accent bg-accent-soft font-bold text-accent'
+                        : 'border-border bg-surface text-ink hover:bg-surface-hover',
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center"
+                    >
+                      <span
+                        className="rounded-full bg-current"
+                        style={{ width: dotSize, height: dotSize }}
+                      />
+                    </span>
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      {activeTool === 'eraser' ? (
+        <p className="m-0 text-base text-ink-muted">
+          Drag across a stroke to remove it. Tap Undo if you change your mind.
+        </p>
+      ) : null}
+
+      {activeTool === 'hand' ? (
+        <p className="m-0 text-base text-ink-muted">
+          Drag to move around the page. Use two fingers or scroll to zoom.
+        </p>
+      ) : null}
+
+      <section aria-label="Page background">
+        <h2 className="m-0 mb-2 text-base font-bold text-ink">Page colour</h2>
+        <div className="flex flex-wrap gap-2">
+          {BOARD_BACKGROUNDS.map((bg) => {
+            const selected = backgroundColor.toLowerCase() === bg.hex.toLowerCase();
+            return (
+              <button
+                key={bg.id}
+                type="button"
+                aria-label={`${bg.label} page`}
+                aria-pressed={selected}
+                disabled={readOnly}
+                onClick={() => handleBackgroundChange(bg.hex)}
+                className={cn(
+                  'inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-md border-2 px-3 text-sm',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+                  'disabled:cursor-not-allowed disabled:opacity-50',
+                  selected
+                    ? 'border-accent bg-accent-soft font-bold text-accent'
+                    : 'border-border bg-surface text-ink hover:bg-surface-hover',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-5 w-5 rounded-sm border border-border-strong"
+                  style={{ backgroundColor: bg.hex }}
+                />
+                <span>{bg.id === 'green' ? 'Green' : bg.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="border-t border-border pt-4">
+        <Button
+          variant="secondary"
+          disabled={readOnly || elementCount === 0}
+          onClick={handleClearPage}
+          className="w-full"
+        >
+          <Trash2 className="h-5 w-5" aria-hidden="true" />
+          <span>Clear page</span>
+        </Button>
+      </div>
+    </div>
+  );
+}

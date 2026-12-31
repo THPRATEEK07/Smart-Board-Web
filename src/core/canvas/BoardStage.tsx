@@ -281,13 +281,28 @@ export function BoardStage({
             </Layer>
 
             {/* Layer 2: Committed content */}
-            <Layer listening={false}>{committedChildren}</Layer>
+            <Layer
+              listening={false}
+              clipX={0}
+              clipY={0}
+              clipWidth={slide.width}
+              clipHeight={slide.height}
+            >
+              {committedChildren}
+            </Layer>
 
             {/* Layer 3: Selection overlay (reserved for Phase 3) */}
             <Layer listening={false} />
 
             {/* Layer 4: Live / laser layer drawn imperatively outside React state */}
-            <Layer ref={liveLayerRef} listening={false} />
+            <Layer
+              ref={liveLayerRef}
+              listening={false}
+              clipX={0}
+              clipY={0}
+              clipWidth={slide.width}
+              clipHeight={slide.height}
+            />
           </Stage>
         ) : null}
       </div>

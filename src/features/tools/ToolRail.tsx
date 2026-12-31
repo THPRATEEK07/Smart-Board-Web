@@ -1,4 +1,4 @@
-import { Hand, Pen } from 'lucide-react';
+import { Eraser, Hand, Pen } from 'lucide-react';
 import { useToolStore } from '../../core/store';
 import { ToolButton } from '../../shared/ui';
 
@@ -18,6 +18,13 @@ export function ToolRail({ orientation = 'vertical' }: ToolRailProps) {
         active={activeTool === 'pen'}
         orientation={orientation}
         onClick={() => setActiveTool('pen')}
+      />
+      <ToolButton
+        icon={<Eraser className="h-5 w-5" />}
+        label="Eraser"
+        active={activeTool === 'eraser'}
+        orientation={orientation}
+        onClick={() => setActiveTool('eraser')}
       />
       <ToolButton
         icon={<Hand className="h-5 w-5" />}

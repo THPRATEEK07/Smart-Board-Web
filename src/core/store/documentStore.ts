@@ -28,6 +28,8 @@ export interface DocumentState {
   deleteSlide: (slideId: string) => DeletedSlideInfo | null;
   restoreDeletedSlide: (info: DeletedSlideInfo) => void;
   clearSlide: (slideId: string) => void;
+  setSlideBackground: (slideId: string, color: string) => void;
+  replaceSlideElements: (slideId: string, elements: BoardElement[]) => void;
   addElement: (slideId: string, element: BoardElement) => void;
   removeElement: (slideId: string, elementId: string) => void;
   markSaved: (savedSlideIds: readonly string[], savedProject: boolean) => void;
@@ -149,6 +151,38 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
         slidesById: {
           ...state.slidesById,
           [slideId]: { ...slide, elements: [] },
+        },
+        dirtySlideIds: addUnique(state.dirtySlideIds, slideId),
+        projectDirty: true,
+      };
+    });
+  },
+
+  setSlideBackground: (slideId, color) => {
+    set((state) => {
+      const slide = state.slidesById[slideId];
+      if (!slide || slide.background.color === color) return state;
+      return {
+        project: { ...state.project, updatedAt: Date.now() },
+        slidesById: {
+          ...state.slidesById,
+          [slideId]: { ...slide, background: { type: 'solid', color } },
+        },
+        dirtySlideIds: addUnique(state.dirtySlideIds, slideId),
+        projectDirty: true,
+      };
+    });
+  },
+
+  replaceSlideElements: (slideId, elements) => {
+    set((state) => {
+      const slide = state.slidesById[slideId];
+      if (!slide) return state;
+      return {
+        project: { ...state.project, updatedAt: Date.now() },
+        slidesById: {
+          ...state.slidesById,
+          [slideId]: { ...slide, elements },
         },
         dirtySlideIds: addUnique(state.dirtySlideIds, slideId),
         projectDirty: true,

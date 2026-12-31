@@ -13,8 +13,12 @@ import {
   type StrokePoint,
 } from '../model';
 import { useToolStore, useViewportStore } from '../store';
-import { screenToSlide, simplifyStrokePoints } from './coordinates';
-import { flattenOutline, getStrokeOutline } from './strokeGeometry';
+import { screenToSlide } from './coordinates';
+import {
+  getStrokeOutline,
+  simplifyForFreehand,
+  traceSmoothOutline,
+} from './strokeGeometry';
 
 export interface UseLiveDrawingOptions {
   backgroundColor: string;
@@ -63,8 +67,9 @@ function extractSlidePoint(
 
 /**
  * Imperative drawing pipeline: collects points into refs (never React state),
- * renders the live stroke once per requestAnimationFrame on the dedicated top
- * Konva layer, and commits one simplified element on pointerup.
+ * renders the live stroke with smooth quadratic Bezier curves once per
+ * requestAnimationFrame on the top Konva layer, and commits the stroke using
+ * spacing-preserving simplification so live and finished strokes match closely.
  */
 export function useLiveDrawing({
   backgroundColor,
@@ -78,7 +83,8 @@ export function useLiveDrawing({
   const activeModeRef = useRef<'pen' | 'eraser' | null>(null);
   const pointsRef = useRef<StrokePoint[]>([]);
   const hasRealPressureRef = useRef(false);
-  const liveLineRef = useRef<Konva.Line | null>(null);
+  const liveShapeRef = useRef<Konva.Shape | null>(null);
+  const liveOutlineRef = useRef<number[][]>([]);
   const rafIdRef = useRef<number | null>(null);
   const strokeMetaRef = useRef<{
     color: string;
@@ -91,9 +97,10 @@ export function useLiveDrawing({
       cancelAnimationFrame(rafIdRef.current);
       rafIdRef.current = null;
     }
-    if (liveLineRef.current) {
-      liveLineRef.current.destroy();
-      liveLineRef.current = null;
+    liveOutlineRef.current = [];
+    if (liveShapeRef.current) {
+      liveShapeRef.current.destroy();
+      liveShapeRef.current = null;
     }
     liveLayerRef.current?.batchDraw();
   }, []);
@@ -115,25 +122,26 @@ export function useLiveDrawing({
 
       const outline = getStrokeOutline(pts, meta.width, {
         simulatePressure: !hasRealPressureRef.current,
-        last: false,
+        last: true,
       });
-      const flat = flattenOutline(outline);
+      liveOutlineRef.current = outline;
       const visibleColor = resolveVisibleStrokeColor(meta.color, backgroundColor);
 
-      if (!liveLineRef.current) {
-        liveLineRef.current = new Konva.Line({
-          points: flat,
+      if (!liveShapeRef.current) {
+        liveShapeRef.current = new Konva.Shape({
           fill: visibleColor,
           opacity: meta.opacity,
-          closed: true,
           listening: false,
           perfectDrawEnabled: false,
+          sceneFunc: (ctx, shape) => {
+            traceSmoothOutline(ctx, liveOutlineRef.current);
+            ctx.fillShape(shape);
+          },
         });
-        layer.add(liveLineRef.current);
+        layer.add(liveShapeRef.current);
       } else {
-        liveLineRef.current.points(flat);
-        liveLineRef.current.fill(visibleColor);
-        liveLineRef.current.opacity(meta.opacity);
+        liveShapeRef.current.fill(visibleColor);
+        liveShapeRef.current.opacity(meta.opacity);
       }
       layer.batchDraw();
     });
@@ -236,7 +244,7 @@ export function useLiveDrawing({
 
       if (!meta || rawPoints.length === 0) return;
 
-      const simplified = simplifyStrokePoints(
+      const committedPoints = simplifyForFreehand(
         rawPoints,
         STROKE_SIMPLIFICATION_TOLERANCE,
       );
@@ -252,7 +260,7 @@ export function useLiveDrawing({
         opacity: meta.opacity,
         color: meta.color,
         width: meta.width,
-        points: simplified,
+        points: committedPoints,
       };
       onCommitStroke(stroke);
     },

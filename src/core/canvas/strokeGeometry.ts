@@ -1,5 +1,5 @@
 import getStroke from 'perfect-freehand';
-import type { Stroke, StrokePoint } from '../model/types';
+import { STROKE_SIMPLIFICATION_TOLERANCE, type Stroke, type StrokePoint } from '../model/types';
 import type { Point2D } from './coordinates';
 
 /**
@@ -37,6 +37,40 @@ export function getStrokeOutline(
   });
 }
 
+/**
+ * Spacing- and pressure-preserving light simplification for committed strokes.
+ * Unlike pure RDP (which collapses smooth curves to huge sparse spans and breaks
+ * perfect-freehand's simulated velocity/pressure), this removes only micro-jitter
+ * samples closer than `tolerance` when pressure is unchanged.
+ */
+export function simplifyForFreehand(
+  points: readonly StrokePoint[],
+  tolerance: number = STROKE_SIMPLIFICATION_TOLERANCE,
+): StrokePoint[] {
+  if (points.length <= 2 || tolerance <= 0) {
+    return [...points];
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last) return [...points];
+
+  const kept: StrokePoint[] = [first];
+  let prev = first;
+
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const curr = points[i];
+    if (!curr) continue;
+    const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+    const pressureDelta = Math.abs(curr.pressure - prev.pressure);
+    if (dist >= tolerance || pressureDelta >= 0.02) {
+      kept.push(curr);
+      prev = curr;
+    }
+  }
+  kept.push(last);
+  return kept;
+}
+
 export function flattenOutline(outline: readonly number[][]): number[] {
   const flat: number[] = [];
   for (const pt of outline) {
@@ -47,6 +81,44 @@ export function flattenOutline(outline: readonly number[][]): number[] {
     }
   }
   return flat;
+}
+
+/**
+ * Draws a perfect-freehand outline onto a Canvas 2D / Konva context using
+ * smooth quadratic Bezier curves (matching SVG outlineToSvgPath) so curves
+ * stay crisp when zoomed and on high-DPI screens.
+ */
+export function traceSmoothOutline(
+  ctx: {
+    beginPath: () => void;
+    moveTo: (x: number, y: number) => void;
+    quadraticCurveTo: (cpx: number, cpy: number, x: number, y: number) => void;
+    closePath: () => void;
+  },
+  outline: readonly number[][],
+): void {
+  if (outline.length < 2) return;
+  const first = outline[0];
+  if (!first || first[0] === undefined || first[1] === undefined) return;
+
+  ctx.beginPath();
+  ctx.moveTo(first[0], first[1]);
+  for (let i = 0; i < outline.length; i += 1) {
+    const curr = outline[i];
+    const next = outline[(i + 1) % outline.length];
+    if (
+      !curr ||
+      !next ||
+      curr[0] === undefined ||
+      curr[1] === undefined ||
+      next[0] === undefined ||
+      next[1] === undefined
+    ) {
+      continue;
+    }
+    ctx.quadraticCurveTo(curr[0], curr[1], (curr[0] + next[0]) / 2, (curr[1] + next[1]) / 2);
+  }
+  ctx.closePath();
 }
 
 /**

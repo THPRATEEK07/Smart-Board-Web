@@ -1,8 +1,8 @@
 import { memo, useMemo } from 'react';
-import { Line } from 'react-konva';
+import { Shape } from 'react-konva';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
 import type { Stroke } from '../model';
-import { flattenOutline, getStrokeOutline } from './strokeGeometry';
+import { getStrokeOutline, traceSmoothOutline } from './strokeGeometry';
 
 export interface StrokeShapeProps {
   stroke: Stroke;
@@ -13,30 +13,31 @@ export const StrokeShape = memo(function StrokeShape({
   stroke,
   backgroundColor,
 }: StrokeShapeProps) {
-  const flatPoints = useMemo(() => {
+  const outline = useMemo(() => {
     const hasPressure = stroke.points.some((pt) => pt.pressure !== 0.5);
-    const outline = getStrokeOutline(stroke.points, stroke.width, {
+    return getStrokeOutline(stroke.points, stroke.width, {
       simulatePressure: !hasPressure,
       last: true,
     });
-    return flattenOutline(outline);
   }, [stroke.points, stroke.width]);
 
   const visibleColor = resolveVisibleStrokeColor(stroke.color, backgroundColor);
 
   return (
-    <Line
+    <Shape
       x={stroke.x}
       y={stroke.y}
       rotation={stroke.rotation}
       scaleX={stroke.scaleX}
       scaleY={stroke.scaleY}
-      points={flatPoints}
       fill={visibleColor}
       opacity={stroke.opacity}
-      closed
       listening={false}
       perfectDrawEnabled={false}
+      sceneFunc={(ctx, shape) => {
+        traceSmoothOutline(ctx, outline);
+        ctx.fillShape(shape);
+      }}
     />
   );
 });

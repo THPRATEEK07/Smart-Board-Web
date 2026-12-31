@@ -1,10 +1,4 @@
 @import '@fontsource/atkinson-hyperlegible/400.css';
 @import '@fontsource/atkinson-hyperlegible/700.css';
 @import 'tailwindcss';
-
-:root {
-  font-family:
-    'Atkinson Hyperlegible', 'Noto Sans Devanagari', 'Nirmala UI', 'Kohinoor Devanagari',
-    system-ui, -apple-system, sans-serif;
-  font-size: 16px;
-}
+@import './shared/tokens/tokens.css';

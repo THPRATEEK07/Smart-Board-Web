@@ -1,0 +1,151 @@
+/* Design tokens — single source of truth for colour, spacing, radius, type, shadow, and z-index. */
+
+:root {
+  /* Calm neutral surfaces (light theme default for projectors) */
+  --sb-canvas-surround: #eef0f4;
+  --sb-surface: #ffffff;
+  --sb-surface-muted: #f5f6f8;
+  --sb-surface-hover: #eaedf2;
+  --sb-surface-active: #e8f0fe;
+
+  /* Borders */
+  --sb-border: #d5d9e0;
+  --sb-border-strong: #8d96a5;
+
+  /* Text (WCAG AA+ on white and muted surfaces) */
+  --sb-text: #1b2028;
+  --sb-text-muted: #4e5868;
+  --sb-text-on-accent: #ffffff;
+
+  /* Single accent colour: calm classroom blue (~6.0:1 on white) */
+  --sb-accent: #1d5cd7;
+  --sb-accent-hover: #1749ac;
+  --sb-accent-soft: #e8f0fe;
+
+  /* Semantic status colours */
+  --sb-success: #166534;
+  --sb-success-soft: #ecfdf3;
+  --sb-warning: #92400e;
+  --sb-warning-soft: #fffbeb;
+  --sb-danger: #b91c1c;
+  --sb-danger-hover: #991b1b;
+  --sb-danger-soft: #fef2f2;
+
+  /* Focus ring */
+  --sb-focus: #1d5cd7;
+
+  /* Overlay backdrop */
+  --sb-backdrop: rgb(27 32 40 / 0.45);
+
+  /* Typography — locally bundled Atkinson Hyperlegible + Hindi/multilingual fallbacks */
+  --sb-font-sans:
+    'Atkinson Hyperlegible', 'Noto Sans Devanagari', 'Nirmala UI', 'Kohinoor Devanagari',
+    system-ui, -apple-system, sans-serif;
+  --sb-text-sm: 0.9375rem; /* 15px — captions only, keep body >=16px */
+  --sb-text-base: 1rem; /* 16px minimum body */
+  --sb-text-lg: 1.125rem; /* 18px */
+  --sb-text-xl: 1.375rem; /* 22px */
+
+  /* Spacing */
+  --sb-space-1: 0.25rem; /* 4px */
+  --sb-space-2: 0.5rem; /* 8px */
+  --sb-space-3: 0.75rem; /* 12px */
+  --sb-space-4: 1rem; /* 16px */
+  --sb-space-5: 1.25rem; /* 20px */
+  --sb-space-6: 1.5rem; /* 24px */
+
+  /* Sizes */
+  --sb-touch-min: 3rem; /* 48px minimum touch target */
+
+  /* Radius */
+  --sb-radius-sm: 0.375rem; /* 6px */
+  --sb-radius-md: 0.625rem; /* 10px */
+  --sb-radius-lg: 0.875rem; /* 14px */
+  --sb-radius-pill: 9999px;
+
+  /* Elevation shadows */
+  --sb-shadow-sm: 0 1px 2px rgb(27 32 40 / 0.08);
+  --sb-shadow-md: 0 6px 20px rgb(27 32 40 / 0.14);
+  --sb-shadow-lg: 0 12px 32px rgb(27 32 40 / 0.2);
+
+  /* Z-index layers */
+  --sb-z-board: 1;
+  --sb-z-toolbar: 20;
+  --sb-z-topbar: 30;
+  --sb-z-backdrop: 40;
+  --sb-z-sheet: 50;
+  --sb-z-dialog: 60;
+  --sb-z-toast: 70;
+
+  /* Motion */
+  --sb-duration-fast: 120ms;
+  --sb-duration-normal: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sb-duration-fast: 0ms;
+    --sb-duration-normal: 0ms;
+  }
+}
+
+@theme {
+  --color-canvas-surround: var(--sb-canvas-surround);
+  --color-surface: var(--sb-surface);
+  --color-surface-muted: var(--sb-surface-muted);
+  --color-surface-hover: var(--sb-surface-hover);
+  --color-surface-active: var(--sb-surface-active);
+
+  --color-border: var(--sb-border);
+  --color-border-strong: var(--sb-border-strong);
+
+  --color-ink: var(--sb-text);
+  --color-ink-muted: var(--sb-text-muted);
+  --color-on-accent: var(--sb-text-on-accent);
+
+  --color-accent: var(--sb-accent);
+  --color-accent-hover: var(--sb-accent-hover);
+  --color-accent-soft: var(--sb-accent-soft);
+
+  --color-success: var(--sb-success);
+  --color-success-soft: var(--sb-success-soft);
+  --color-warning: var(--sb-warning);
+  --color-warning-soft: var(--sb-warning-soft);
+  --color-danger: var(--sb-danger);
+  --color-danger-hover: var(--sb-danger-hover);
+  --color-danger-soft: var(--sb-danger-soft);
+
+  --color-focus: var(--sb-focus);
+  --color-backdrop: var(--sb-backdrop);
+
+  --font-sans: var(--sb-font-sans);
+
+  --text-sm: var(--sb-text-sm);
+  --text-base: var(--sb-text-base);
+  --text-lg: var(--sb-text-lg);
+  --text-xl: var(--sb-text-xl);
+
+  --radius-sm: var(--sb-radius-sm);
+  --radius-md: var(--sb-radius-md);
+  --radius-lg: var(--sb-radius-lg);
+
+  --shadow-sm: var(--sb-shadow-sm);
+  --shadow-md: var(--sb-shadow-md);
+  --shadow-lg: var(--sb-shadow-lg);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background-color: var(--sb-canvas-surround);
+  color: var(--sb-text);
+  font-family: var(--sb-font-sans);
+  font-size: var(--sb-text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}

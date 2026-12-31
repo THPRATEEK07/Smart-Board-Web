@@ -10,6 +10,8 @@ import {
   undoCurrentSlide,
 } from '../core/history/historyStore';
 import { assertNever, type BoardElement, type Stroke } from '../core/model';
+import { SaveStatusIndicator } from '../core/persistence/SaveStatus';
+import { useAutosave } from '../core/persistence/useAutosave';
 import {
   useDocumentStore,
   useToolStore,
@@ -22,7 +24,7 @@ import { UndoRedoButtons } from '../features/tools/UndoRedoButtons';
 import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
 import { useLayoutMode } from '../shared/hooks/useLayoutMode';
 import { DEFAULT_BACKGROUND_COLOR } from '../shared/tokens/palette';
-import { Toast } from '../shared/ui';
+import { Button, Toast } from '../shared/ui';
 import { AppShell } from './AppShell';
 import { ProjectTitleInput } from './ProjectTitleInput';
 
@@ -33,6 +35,9 @@ export function App() {
   const deleteSlide = useDocumentStore((state) => state.deleteSlide);
   const restoreDeletedSlide = useDocumentStore((state) => state.restoreDeletedSlide);
   const setActiveTool = useToolStore((state) => state.setActiveTool);
+
+  const autosave = useAutosave();
+  const readOnly = autosave.readOnly;
 
   const [resetSignal, setResetSignal] = useState(0);
   const [pagesSheetOpen, setPagesSheetOpen] = useState(false);
@@ -45,15 +50,17 @@ export function App() {
 
   const handleCommitStroke = useCallback(
     (stroke: Stroke) => {
+      if (readOnly) return;
       commitSlideElementsChange(activeSlideId, (draft) => {
         draft.push(stroke);
       });
     },
-    [activeSlideId],
+    [activeSlideId, readOnly],
   );
 
   const handleEraseAtPoint = useCallback(
     (slidePoint: { x: number; y: number }) => {
+      if (readOnly) return;
       const slide = useDocumentStore.getState().slidesById[activeSlideId];
       if (!slide) return;
 
@@ -69,7 +76,7 @@ export function App() {
       const nextElements = slide.elements.filter((el) => !hitSet.has(el.id));
       useDocumentStore.getState().replaceSlideElements(activeSlideId, nextElements);
     },
-    [activeSlideId],
+    [activeSlideId, readOnly],
   );
 
   const handleEraseEnd = useCallback(() => {
@@ -83,6 +90,7 @@ export function App() {
 
   const handleDeleteSlide = useCallback(
     (slideId: string) => {
+      if (readOnly) return;
       const removed = deleteSlide(slideId);
       if (removed) {
         setDeletedInfo(removed);
@@ -91,26 +99,30 @@ export function App() {
         }
       }
     },
-    [deleteSlide, layout],
+    [deleteSlide, layout, readOnly],
   );
 
   const handleUndoDeleteSlide = useCallback(() => {
-    if (!deletedInfo) return;
+    if (!deletedInfo || readOnly) return;
     restoreDeletedSlide(deletedInfo);
     setDeletedInfo(null);
-  }, [deletedInfo, restoreDeletedSlide]);
+  }, [deletedInfo, readOnly, restoreDeletedSlide]);
 
   const drawing = useLiveDrawing({
     backgroundColor: activeSlide?.background.color ?? DEFAULT_BACKGROUND_COLOR,
+    readOnly,
     onCommitStroke: handleCommitStroke,
     onEraseAtPoint: handleEraseAtPoint,
     onEraseEnd: handleEraseEnd,
   });
 
   useKeyboardShortcuts({
-    onSelectTool: (tool) => setActiveTool(tool),
-    onUndo: () => undoCurrentSlide(activeSlideId),
-    onRedo: () => redoCurrentSlide(activeSlideId),
+    onSelectTool: (tool) => {
+      if (readOnly && tool !== 'hand') return;
+      setActiveTool(tool);
+    },
+    onUndo: readOnly ? undefined : () => undoCurrentSlide(activeSlideId),
+    onRedo: readOnly ? undefined : () => redoCurrentSlide(activeSlideId),
   });
 
   if (!activeSlide) {
@@ -121,6 +133,29 @@ export function App() {
     );
   }
 
+  const statusBanner =
+    autosave.status === 'readonly' ? (
+      <div
+        role="status"
+        data-testid="readonly-banner"
+        className="flex shrink-0 items-center justify-center border-b border-warning bg-warning-soft px-4 py-2 text-center text-sm font-bold text-warning"
+      >
+        This board is open in another tab. This tab is view only so nothing gets overwritten.
+      </div>
+    ) : autosave.status === 'corrupted' ? (
+      <div
+        role="alert"
+        className="flex shrink-0 flex-wrap items-center justify-center gap-3 border-b border-danger bg-danger-soft px-4 py-2 text-center text-sm font-bold text-danger"
+      >
+        <span>
+          Could not read saved work safely. We did not overwrite it. Save a copy before making changes.
+        </span>
+        <Button variant="secondary" onClick={autosave.downloadBackup} className="px-3 text-sm">
+          Save a copy
+        </Button>
+      </div>
+    ) : null;
+
   return (
     <>
       <AppShell
@@ -128,26 +163,45 @@ export function App() {
         layout={layout}
         pagesSheetOpen={pagesSheetOpen}
         onPagesSheetOpenChange={setPagesSheetOpen}
+        statusBanner={statusBanner}
         topBarLeft={
           <div className="flex min-w-0 items-center gap-2">
-            {layout !== 'phone' ? <ProjectTitleInput /> : null}
-            <UndoRedoButtons slideId={activeSlideId} compact={layout === 'phone'} />
+            {layout !== 'phone' ? <ProjectTitleInput readOnly={readOnly} /> : null}
+            <UndoRedoButtons
+              slideId={activeSlideId}
+              compact={layout === 'phone'}
+              readOnly={readOnly}
+            />
           </div>
+        }
+        topBarRight={
+          <SaveStatusIndicator
+            status={autosave.status}
+            compact={layout === 'phone'}
+            onDownloadBackup={autosave.downloadBackup}
+          />
         }
         pagesPanel={
           <PagesSidebar
+            readOnly={readOnly}
             onSelectSlide={() => {
               if (layout !== 'desktop') setPagesSheetOpen(false);
             }}
             onDeleteSlide={handleDeleteSlide}
           />
         }
-        toolbar={<ToolRail orientation={layout === 'phone' ? 'horizontal' : 'vertical'} />}
+        toolbar={
+          <ToolRail
+            orientation={layout === 'phone' ? 'horizontal' : 'vertical'}
+            readOnly={readOnly}
+          />
+        }
         propertiesPanel={
           <PropertiesPanel
             slideId={activeSlideId}
             backgroundColor={activeSlide.background.color}
             elementCount={activeSlide.elements.length}
+            readOnly={readOnly}
           />
         }
         board={

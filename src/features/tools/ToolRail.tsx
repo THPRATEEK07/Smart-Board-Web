@@ -4,9 +4,10 @@ import { ToolButton } from '../../shared/ui';
 
 export interface ToolRailProps {
   orientation?: 'vertical' | 'horizontal';
+  readOnly?: boolean;
 }
 
-export function ToolRail({ orientation = 'vertical' }: ToolRailProps) {
+export function ToolRail({ orientation = 'vertical', readOnly = false }: ToolRailProps) {
   const activeTool = useToolStore((state) => state.activeTool);
   const setActiveTool = useToolStore((state) => state.setActiveTool);
 
@@ -16,6 +17,7 @@ export function ToolRail({ orientation = 'vertical' }: ToolRailProps) {
         icon={<Pen className="h-5 w-5" />}
         label="Pen"
         active={activeTool === 'pen'}
+        disabled={readOnly}
         orientation={orientation}
         onClick={() => setActiveTool('pen')}
       />
@@ -23,6 +25,7 @@ export function ToolRail({ orientation = 'vertical' }: ToolRailProps) {
         icon={<Eraser className="h-5 w-5" />}
         label="Eraser"
         active={activeTool === 'eraser'}
+        disabled={readOnly}
         orientation={orientation}
         onClick={() => setActiveTool('eraser')}
       />

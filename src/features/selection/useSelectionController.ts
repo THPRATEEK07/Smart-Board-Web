@@ -294,11 +294,10 @@ export function useSelectionController({
     [setSelection, slideId],
   );
 
-  const copySelected = useCallback(() => {
+  const copySelected = useCallback((): string | null => {
     const items = getCurrentSelected();
-    if (items.length > 0) {
-      useClipboardStore.getState().copyElements(items);
-    }
+    if (items.length === 0) return null;
+    return useClipboardStore.getState().copyElements(items);
   }, [getCurrentSelected]);
 
   const pasteClipboard = useCallback(() => {

@@ -1,45 +1,106 @@
 import { useCallback, useEffect, useState, type DragEvent } from 'react';
+import {
+  buildClipboardMarker,
+  isMatchingClipboardMarker,
+  useClipboardStore,
+} from '../selection/clipboardStore';
 
 export interface UseImageDropAndPasteOptions {
   readOnly: boolean;
   onImageFile: (file: File) => void;
+  onCopyBoardSelection?: () => string | null;
+  onPasteBoardSelection?: () => void;
   onMessage: (message: string, tone: 'info' | 'warning' | 'danger') => void;
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName.toLowerCase();
+  return tag === 'input' || tag === 'textarea' || target.isContentEditable;
+}
+
+export function resolveClipboardPasteAction(
+  clipboardData: DataTransfer | null,
+  copyToken: string | null,
+  hasBoardClipboard: boolean,
+): { kind: 'image'; file: File } | { kind: 'board-items' } | { kind: 'none' } {
+  if (clipboardData) {
+    const text = clipboardData.getData('text/plain') || '';
+    if (isMatchingClipboardMarker(text, copyToken) && hasBoardClipboard) {
+      return { kind: 'board-items' };
+    }
+
+    const items = clipboardData.items ? Array.from(clipboardData.items) : [];
+    for (const item of items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) return { kind: 'image', file };
+      }
+    }
+
+    const files = clipboardData.files ? Array.from(clipboardData.files) : [];
+    for (const file of files) {
+      if (file.type.startsWith('image/')) {
+        return { kind: 'image', file };
+      }
+    }
+  }
+
+  if (hasBoardClipboard) {
+    return { kind: 'board-items' };
+  }
+  return { kind: 'none' };
 }
 
 export function useImageDropAndPaste({
   readOnly,
   onImageFile,
+  onCopyBoardSelection,
+  onPasteBoardSelection,
   onMessage,
 }: UseImageDropAndPasteOptions) {
   const [isDraggingOver, setIsDraggingOver] = useState(false);
 
-  // Desktop Ctrl/Cmd+V image paste (only intercepts when clipboard holds an image file).
+  // Native copy event so Ctrl/Cmd+C puts a Smartboard marker on the system clipboard.
+  useEffect(() => {
+    const handleCopy = (event: ClipboardEvent) => {
+      if (isTypingTarget(event.target)) return;
+      const selectedText = window.getSelection()?.toString();
+      if (selectedText) return;
+      if (!onCopyBoardSelection) return;
+      const token = onCopyBoardSelection();
+      if (token && event.clipboardData) {
+        event.preventDefault();
+        event.clipboardData.setData('text/plain', buildClipboardMarker(token));
+      }
+    };
+
+    window.addEventListener('copy', handleCopy);
+    return () => window.removeEventListener('copy', handleCopy);
+  }, [onCopyBoardSelection]);
+
+  // Native paste event: pastes whatever was copied most recently (board item OR image).
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
-      if (readOnly) return;
-      if (
-        event.target instanceof HTMLElement &&
-        ['input', 'textarea'].includes(event.target.tagName.toLowerCase())
-      ) {
-        return;
-      }
-      const items = event.clipboardData?.items;
-      if (!items) return;
-      for (const item of Array.from(items)) {
-        if (item.kind === 'file' && item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) {
-            event.preventDefault();
-            onImageFile(file);
-            return;
-          }
-        }
+      if (readOnly || isTypingTarget(event.target)) return;
+      const { elements, copyToken } = useClipboardStore.getState();
+      const action = resolveClipboardPasteAction(
+        event.clipboardData,
+        copyToken,
+        elements.length > 0,
+      );
+      if (action.kind === 'image') {
+        event.preventDefault();
+        onImageFile(action.file);
+      } else if (action.kind === 'board-items' && onPasteBoardSelection) {
+        event.preventDefault();
+        onPasteBoardSelection();
       }
     };
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [onImageFile, readOnly]);
+  }, [onImageFile, onPasteBoardSelection, readOnly]);
 
   const pasteFromClipboardButton = useCallback(async () => {
     if (readOnly) return;
@@ -48,10 +109,7 @@ export function useImageDropAndPaste({
       !navigator.clipboard ||
       typeof navigator.clipboard.read !== 'function'
     ) {
-      onMessage(
-        'Tap Ctrl+V to paste an image, or use Choose image.',
-        'info',
-      );
+      onMessage('Tap Ctrl+V to paste an image, or use Choose image.', 'info');
       return;
     }
 

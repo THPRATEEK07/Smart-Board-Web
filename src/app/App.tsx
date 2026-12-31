@@ -94,6 +94,8 @@ export function App() {
   const imageDrop = useImageDropAndPaste({
     readOnly,
     onImageFile: (file) => void handleImageFile(file),
+    onCopyBoardSelection: actions.selection.copySelected,
+    onPasteBoardSelection: actions.selection.pasteClipboard,
     onMessage: (message, tone) => {
       setDeletedInfo(null);
       setNotice({ message, tone });
@@ -119,8 +121,6 @@ export function App() {
     },
     onUndo: readOnly ? undefined : () => undoCurrentSlide(activeSlideId),
     onRedo: readOnly ? undefined : () => redoCurrentSlide(activeSlideId),
-    onCopy: actions.selection.copySelected,
-    onPaste: readOnly ? undefined : actions.selection.pasteClipboard,
     onDuplicate: readOnly ? undefined : actions.selection.duplicateSelected,
     onDeleteSelection: readOnly ? undefined : actions.selection.deleteSelected,
   });

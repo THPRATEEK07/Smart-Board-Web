@@ -2,9 +2,12 @@ import { create } from 'zustand';
 import { assertNever, type BoardElement } from '../../core/model';
 import { createId } from '../../shared/utils/id';
 
+export const SMARTBOARD_COPY_PREFIX = 'smartboard-copy:';
+
 export interface ClipboardState {
   elements: BoardElement[];
-  copyElements: (items: readonly BoardElement[]) => void;
+  copyToken: string | null;
+  copyElements: (items: readonly BoardElement[], writeSystemMarker?: boolean) => string | null;
   clearClipboard: () => void;
 }
 
@@ -25,13 +28,38 @@ function deepCloneElement(el: BoardElement): BoardElement {
 
 export const PASTE_OFFSET = 32;
 
+export function buildClipboardMarker(token: string): string {
+  return `${SMARTBOARD_COPY_PREFIX}${token}`;
+}
+
+export function isMatchingClipboardMarker(
+  text: string,
+  expectedToken: string | null,
+): boolean {
+  if (!expectedToken) return false;
+  return text.trim() === buildClipboardMarker(expectedToken);
+}
+
 export const useClipboardStore = create<ClipboardState>((set) => ({
   elements: [],
-  copyElements: (items) => {
-    if (items.length === 0) return;
-    set({ elements: items.map(deepCloneElement) });
+  copyToken: null,
+  copyElements: (items, writeSystemMarker = true) => {
+    if (items.length === 0) return null;
+    const token = createId();
+    set({ elements: items.map(deepCloneElement), copyToken: token });
+    if (
+      writeSystemMarker &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.clipboard?.writeText === 'function'
+    ) {
+      // Best-effort so external clipboard images get superseded when copying inside the app.
+      void navigator.clipboard.writeText(buildClipboardMarker(token)).catch(() => {
+        // Ignore permission/insecure-context errors; native `copy` event also handles this.
+      });
+    }
+    return token;
   },
-  clearClipboard: () => set({ elements: [] }),
+  clearClipboard: () => set({ elements: [], copyToken: null }),
 }));
 
 /**

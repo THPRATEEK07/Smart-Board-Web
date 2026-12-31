@@ -5,8 +5,6 @@ export interface ShortcutHandlers {
   onSelectTool?: (tool: ActiveTool) => void;
   onUndo?: () => void;
   onRedo?: () => void;
-  onCopy?: () => void;
-  onPaste?: () => void;
   onDuplicate?: () => void;
   onDeleteSelection?: () => void;
 }
@@ -17,6 +15,12 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === 'input' || tag === 'textarea' || target.isContentEditable;
 }
 
+/**
+ * Keyboard shortcuts for tools, undo/redo, duplicate, and delete.
+ * Note: Ctrl/Cmd+C and Ctrl/Cmd+V are intentionally NOT prevented here so the
+ * browser fires native `copy` and `paste` events, allowing pasting whatever was
+ * copied most recently (a board item or an image from outside the app).
+ */
 export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -35,18 +39,6 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
           event.preventDefault();
           handlers.onUndo();
         }
-        return;
-      }
-
-      if (isMod && key === 'c' && handlers.onCopy) {
-        event.preventDefault();
-        handlers.onCopy();
-        return;
-      }
-
-      if (isMod && key === 'v' && handlers.onPaste) {
-        event.preventDefault();
-        handlers.onPaste();
         return;
       }
 

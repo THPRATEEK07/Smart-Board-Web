@@ -23,7 +23,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // Never auto-reload mid-lesson (see deployment.md). Prompt user calmly instead.
+      // Never auto-reload mid-lesson. Prompt user calmly instead.
       registerType: 'prompt',
       includeAssets: [
         'favicon-32.png',

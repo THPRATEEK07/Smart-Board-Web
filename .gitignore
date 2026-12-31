@@ -14,6 +14,19 @@ dist-ssr
 # Original docs archive
 files/
 
+# Private project docs (kept locally only; README.md and tech_stack.md are public)
+AGENTS.md
+architecture.md
+decisions.md
+deployment.md
+implementation_plan.md
+prd.md
+prompt.md
+task.md
+testing.md
+tree.md
+ui_ux_guidelines.md
+
 # Test & coverage output
 coverage
 playwright-report

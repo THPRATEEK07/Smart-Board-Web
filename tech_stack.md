@@ -1,75 +1,84 @@
 # Tech stack
 
-Install current stable versions, check they are compatible (especially `react` with `react-konva`), pin them in `package.json`, commit the lockfile and record versions below. Do not upgrade during a feature step.
+Libraries, scripts, and installed versions for **SKETORA** (a product of Wavesites). Exact versions match `package.json` and `package-lock.json`.
 
 | Area | Choice | Why |
 |---|---|---|
-| UI | React + TypeScript (strict) | Required |
-| Build | Vite | Required |
-| Styling | Tailwind CSS with design tokens | Consistency |
-| Canvas | Konva + react-konva | Required |
-| Stroke shape | perfect-freehand | Smooth, pressure-aware strokes |
-| State | Zustand | Small, selective re-renders |
-| Undo/redo | Immer patches | Memory-efficient history |
-| Storage | IndexedDB via `idb` | Simple typed wrapper |
-| Validation | Zod | Safe loading of saved and imported files |
-| PDF import | pdfjs-dist (PDF.js) (Phase 4) | Required |
-| PDF export | pdf-lib (Phase 5) | Client-side PDF creation |
-| Maths | Math.js (Phase 6) | Required |
-| Equation display | KaTeX (Phase 6) | Readable equations |
-| Font | @fontsource/atkinson-hyperlegible | Locally bundled readable font + multilingual fallbacks |
-| Icons | lucide-react | One consistent set |
-| Accessible UI parts | Radix UI primitives | Keyboard and focus handled |
-| Offline | vite-plugin-pwa (Phase 7) | Classrooms have weak internet |
-| Tests | Vitest, Testing Library, Playwright | Unit, component, end-to-end |
-| Quality | ESLint, Prettier | Consistency |
+| UI | React + TypeScript (`strict`) | Type-safe, component-based UI |
+| Build | Vite | Fast dev server and multi-page static build |
+| Styling | Tailwind CSS with design tokens | Consistent, calm classroom palette |
+| Canvas | Konva + `react-konva` | Layered canvas rendering and fast pointer drawing |
+| Stroke shape | `perfect-freehand` | Smooth, pressure-aware strokes |
+| State | Zustand | Small store with selective re-renders |
+| Undo / redo | Immer patches | Memory-efficient per-page history |
+| Storage | IndexedDB via `idb` | Local-first typed persistence (zero backend) |
+| Validation | Zod | Safe parsing of saved boards and imported backups |
+| PDF import | `pdfjs-dist` (PDF.js) | Client-side PDF page rendering with local worker |
+| PDF export | `pdf-lib` | Client-side multi-page PDF creation |
+| Maths | `mathjs` | Safe restricted expression evaluation (no `eval` / `new Function`) |
+| Equation display | KaTeX | Locally bundled readable maths typesetting |
+| Font | `@fontsource/atkinson-hyperlegible` | Locally bundled readable font with multilingual fallbacks |
+| Icons | `lucide-react` | Single consistent icon set |
+| Accessible UI parts | Radix UI primitives | Keyboard navigation and focus handling |
+| Offline | `vite-plugin-pwa` | Prompt-mode offline service worker and web manifest |
+| Tests | Vitest, Testing Library, Playwright | Unit, component, and cross-viewport E2E tests |
+| Quality | ESLint, Prettier | Consistent code style and static checks |
 
-## Scripts that must exist
-`dev`, `build`, `preview`, `typecheck`, `lint`, `test`, `test:e2e`
+## Scripts
 
-## Notes
-- Load the PDF.js worker through Vite (`?url` import), from the same package version. No CDN.
-- Lazy-load PDF.js, pdf-lib, Math.js and KaTeX so the board opens fast.
-- No backend and no tracking in version 1. Fonts and assets are bundled locally.
+`dev`, `build`, `preview`, `typecheck`, `lint`, `format`, `format:check`, `test`, `test:watch`, `test:e2e`
+
+## Architecture notes
+
+- **No backend, no tracking, no CDN.** Fonts, icons, KaTeX assets, and the PDF.js worker (`?url` import) are all bundled locally.
+- **Lazy loading.** `pdfjs-dist`, `pdf-lib`, `mathjs`, and `katex` are dynamically imported only when used, so the home page (`/`) and board (`/board/`) open quickly.
+- **Multi-page static output.** Vite builds five HTML entry points (`/`, `/board/`, `/teachers/`, `/maths/`, `/annotate-pdf/`) with `workbox.navigateFallback: null` so static hosts and the offline service worker serve each route directly.
 
 ## Installed versions
-Pinned exact versions in `package.json` (lockfile committed):
 
-- **Runtime dependencies (Phase 0):**
-  - `react`: `19.3.1`
-  - `react-dom`: `19.3.1`
-  - `konva`: `10.14.0`
-  - `react-konva`: `19.3.2`
-  - `perfect-freehand`: `1.2.3`
-  - `zustand`: `5.1.1`
-  - `immer`: `11.2.26`
-  - `idb`: `8.0.4`
-  - `zod`: `4.6.7`
-  - `lucide-react`: `1.98.0`
-  - `@radix-ui/react-dialog`: `1.3.8`
-  - `@radix-ui/react-slot`: `1.5.6`
-  - `@fontsource/atkinson-hyperlegible`: `6.0.1`
-- **Dev dependencies (Phase 0):**
-  - `vite`: `8.4.6`
-  - `@vitejs/plugin-react`: `6.4.0`
-  - `tailwindcss`: `4.3.5`
-  - `@tailwindcss/vite`: `4.3.5`
-  - `typescript`: `6.0.3` (kept `<6.1.0` to satisfy `typescript-eslint` peer range)
-  - `@types/react`: `19.3.4`
-  - `@types/react-dom`: `19.3.0`
-  - `@types/node`: `26.6.12`
-  - `vitest`: `5.1.2`
-  - `jsdom`: `31.3.0`
-  - `@testing-library/react`: `16.3.3`
-  - `@testing-library/jest-dom`: `8.0.0`
-  - `@testing-library/user-event`: `14.6.15`
-  - `@playwright/test`: `1.66.1`
-  - `eslint`: `10.17.0`
-  - `@eslint/js`: `10.0.1`
-  - `typescript-eslint`: `8.79.0`
-  - `eslint-plugin-react-hooks`: `7.1.1`
-  - `eslint-plugin-react-refresh`: `0.5.8`
-  - `globals`: `17.15.1`
-  - `eslint-config-prettier`: `10.3.0`
-  - `prettier`: `3.10.3`
-- **Deferred to later phases:** `pdfjs-dist` (P4), `pdf-lib` (P5), `mathjs` (P6), `katex` (P6), `vite-plugin-pwa` (P7).
+### Runtime dependencies
+
+- `react`: `19.3.1`
+- `react-dom`: `19.3.1`
+- `konva`: `10.14.0`
+- `react-konva`: `19.3.2`
+- `perfect-freehand`: `1.2.3`
+- `zustand`: `5.1.1`
+- `immer`: `11.2.26`
+- `idb`: `8.0.4`
+- `zod`: `4.6.7`
+- `lucide-react`: `1.98.0`
+- `@radix-ui/react-dialog`: `1.3.8`
+- `@radix-ui/react-slot`: `1.5.6`
+- `@fontsource/atkinson-hyperlegible`: `6.0.1`
+- `pdfjs-dist`: `6.5.438` (`^6.5.438` in `package.json`)
+- `pdf-lib`: `1.17.1` (`^1.17.1` in `package.json`)
+- `mathjs`: `15.3.0` (`^15.3.0` in `package.json`)
+- `katex`: `0.19.6` (`^0.19.6` in `package.json`)
+
+### Dev dependencies
+
+- `vite`: `8.4.6`
+- `@vitejs/plugin-react`: `6.4.0`
+- `vite-plugin-pwa`: `2.0.0` (`^2.0.0` in `package.json`)
+- `tailwindcss`: `4.3.5`
+- `@tailwindcss/vite`: `4.3.5`
+- `typescript`: `6.0.3` (kept `<6.1.0` to satisfy `typescript-eslint` peer range)
+- `@types/react`: `19.3.4`
+- `@types/react-dom`: `19.3.0`
+- `@types/node`: `26.6.12`
+- `@types/katex`: `0.16.8` (`^0.16.8` in `package.json`)
+- `vitest`: `5.1.2`
+- `jsdom`: `31.3.0`
+- `@testing-library/react`: `16.3.3`
+- `@testing-library/jest-dom`: `8.0.0`
+- `@testing-library/user-event`: `14.6.15`
+- `@playwright/test`: `1.66.1`
+- `eslint`: `10.17.0`
+- `@eslint/js`: `10.0.1`
+- `typescript-eslint`: `8.79.0`
+- `eslint-plugin-react-hooks`: `7.1.1`
+- `eslint-plugin-react-refresh`: `0.5.8`
+- `globals`: `17.15.1`
+- `eslint-config-prettier`: `10.3.0`
+- `prettier`: `3.10.3`

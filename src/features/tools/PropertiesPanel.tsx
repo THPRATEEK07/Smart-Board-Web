@@ -11,12 +11,15 @@ import {
 import { BOARD_BACKGROUNDS, THICKNESS_PRESETS } from '../../shared/tokens/palette';
 import { Button } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
+import { BackupActions } from './BackupActions';
 
 export interface PropertiesPanelProps {
   slideId: string;
   backgroundColor: string;
   elementCount: number;
   readOnly?: boolean;
+  onSaveCopy?: () => void;
+  onOpenCopyFile?: (file: File) => void;
 }
 
 export function PropertiesPanel({
@@ -24,6 +27,8 @@ export function PropertiesPanel({
   backgroundColor,
   elementCount,
   readOnly = false,
+  onSaveCopy,
+  onOpenCopyFile,
 }: PropertiesPanelProps) {
   const activeTool = useToolStore((state) => state.activeTool);
   const color = useToolStore((state) => state.color);
@@ -185,6 +190,14 @@ export function PropertiesPanel({
           <span>Clear page</span>
         </Button>
       </div>
+
+      {onSaveCopy && onOpenCopyFile ? (
+        <BackupActions
+          readOnly={readOnly}
+          onSaveCopy={onSaveCopy}
+          onOpenCopyFile={onOpenCopyFile}
+        />
+      ) : null}
     </div>
   );
 }

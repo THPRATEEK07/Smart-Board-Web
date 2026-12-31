@@ -1,4 +1,12 @@
+import { createId } from '../../shared/utils/id';
+
 export type TabLockStatus = 'checking' | 'owner' | 'readonly';
+
+export interface TabLockOptions {
+  onStatusChange: (status: TabLockStatus) => void;
+  /** Called when the tab returns from bfcache/pagehide so latest data can be reloaded. */
+  onResume?: () => void;
+}
 
 export interface TabLockHandle {
   release: () => void;
@@ -18,44 +26,77 @@ function hasWebLocks(): boolean {
     typeof (navigator as { locks?: LockManager }).locks?.request === 'function'
   );
 }
-function makeSenderId(): string {
-  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random()}`;
-}
 
 /**
  * Coordinates single-writer access across browser tabs for the local project.
  * Primary: Web Locks API (`ifAvailable: true`) + BroadcastChannel release notify.
  * Fallback: BroadcastChannel ping/pong check; if neither API exists, grants owner.
+ *
+ * Separates `pagehide` suspension from final unmount so `pageshow` (including
+ * back/forward cache restores) cleanly reacquires the lock and notifies `onResume`.
  */
 export function acquireTabLock(
-  onStatusChange: (status: TabLockStatus) => void,
+  onStatusChangeOrOptions: ((status: TabLockStatus) => void) | TabLockOptions,
 ): TabLockHandle {
-  let disposed = false;
-  let holdsWebLock = false;
-  let releaseWebLock: (() => void) | null = null;
-  const senderId = makeSenderId();
+  const options: TabLockOptions =
+    typeof onStatusChangeOrOptions === 'function'
+      ? { onStatusChange: onStatusChangeOrOptions }
+      : onStatusChangeOrOptions;
 
-  const channel =
-    typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null;
+  let disposed = false;
+  let suspended = false;
+  let holdsWebLock = false;
+  let requestInFlight = false;
+  let releaseWebLock: (() => void) | null = null;
+  let channel: BroadcastChannel | null = null;
+  const senderId = createId();
+
+  const openChannel = () => {
+    if (channel || typeof BroadcastChannel === 'undefined') return;
+    channel = new BroadcastChannel(CHANNEL_NAME);
+    channel.onmessage = (event: MessageEvent<LockMessage>) => {
+      if (disposed || suspended || !event.data || event.data.senderId === senderId) {
+        return;
+      }
+      if (event.data.type === 'ping' && holdsWebLock) {
+        channel?.postMessage({ type: 'owner-here', senderId } satisfies LockMessage);
+      } else if (event.data.type === 'owner-released') {
+        if (hasWebLocks()) {
+          void attemptWebLock();
+        }
+      }
+    };
+  };
+
+  const closeChannel = (notifyRelease: boolean) => {
+    if (notifyRelease && holdsWebLock) {
+      channel?.postMessage({
+        type: 'owner-released',
+        senderId,
+      } satisfies LockMessage);
+    }
+    channel?.close();
+    channel = null;
+  };
 
   const attemptWebLock = () => {
-    if (disposed || !hasWebLocks()) {
+    if (disposed || suspended || !hasWebLocks() || holdsWebLock || requestInFlight) {
       return false;
     }
 
+    requestInFlight = true;
     void navigator.locks.request(
       LOCK_NAME,
       { mode: 'exclusive', ifAvailable: true },
       async (lock) => {
-        if (disposed) return;
+        requestInFlight = false;
+        if (disposed || suspended) return;
         if (!lock) {
-          onStatusChange('readonly');
+          options.onStatusChange('readonly');
           return;
         }
         holdsWebLock = true;
-        onStatusChange('owner');
+        options.onStatusChange('owner');
         channel?.postMessage({ type: 'owner-here', senderId } satisfies LockMessage);
 
         await new Promise<void>((resolve) => {
@@ -67,66 +108,78 @@ export function acquireTabLock(
     return true;
   };
 
-  if (channel) {
-    channel.onmessage = (event: MessageEvent<LockMessage>) => {
-      if (disposed || !event.data || event.data.senderId === senderId) return;
-      if (event.data.type === 'ping' && holdsWebLock) {
-        channel.postMessage({ type: 'owner-here', senderId } satisfies LockMessage);
-      } else if (event.data.type === 'owner-released') {
-        if (hasWebLocks()) {
-          attemptWebLock();
-        }
+  const acquire = () => {
+    if (disposed) return;
+    suspended = false;
+    openChannel();
+
+    const usedWebLocks = attemptWebLock();
+    if (!usedWebLocks) {
+      if (!channel) {
+        holdsWebLock = true;
+        options.onStatusChange('owner');
+        return;
       }
-    };
-  }
-
-  const usedWebLocks = attemptWebLock();
-
-  if (!usedWebLocks) {
-    // Fallback when Web Locks API is unavailable.
-    if (!channel) {
-      onStatusChange('owner');
-    } else {
       let heardOwner = false;
-      const previousHandler = channel.onmessage;
-      channel.onmessage = (event: MessageEvent<LockMessage>) => {
-        if (event.data?.type === 'owner-here' && event.data.senderId !== senderId) {
+      const activeChannel = channel;
+      const previousHandler = activeChannel.onmessage;
+      activeChannel.onmessage = (event: MessageEvent<LockMessage>) => {
+        if (
+          !disposed &&
+          !suspended &&
+          event.data?.type === 'owner-here' &&
+          event.data.senderId !== senderId
+        ) {
           heardOwner = true;
-          onStatusChange('readonly');
+          options.onStatusChange('readonly');
         }
-        previousHandler?.call(channel, event);
+        previousHandler?.call(activeChannel, event);
       };
-      channel.postMessage({ type: 'ping', senderId } satisfies LockMessage);
+      activeChannel.postMessage({ type: 'ping', senderId } satisfies LockMessage);
       setTimeout(() => {
-        if (disposed) return;
+        if (disposed || suspended) return;
         if (!heardOwner) {
           holdsWebLock = true;
-          onStatusChange('owner');
+          options.onStatusChange('owner');
         }
       }, 150);
     }
-  }
+  };
 
-  const release = () => {
-    if (disposed) return;
-    disposed = true;
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('pagehide', release);
-    }
-    if (holdsWebLock) {
-      channel?.postMessage({
-        type: 'owner-released',
-        senderId,
-      } satisfies LockMessage);
-    }
+  const handlePageHide = () => {
+    if (disposed || suspended) return;
+    suspended = true;
+    closeChannel(true);
     releaseWebLock?.();
     releaseWebLock = null;
-    channel?.close();
+    holdsWebLock = false;
+  };
+
+  const handlePageShow = () => {
+    if (disposed || !suspended) return;
+    acquire();
+    options.onResume?.();
   };
 
   if (typeof window !== 'undefined') {
-    window.addEventListener('pagehide', release);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
   }
 
-  return { release };
+  acquire();
+
+  return {
+    release: () => {
+      if (disposed) return;
+      disposed = true;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', handlePageHide);
+        window.removeEventListener('pageshow', handlePageShow);
+      }
+      closeChannel(true);
+      releaseWebLock?.();
+      releaseWebLock = null;
+      holdsWebLock = false;
+    },
+  };
 }

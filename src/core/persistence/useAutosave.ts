@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useHistoryStore } from '../history/historyStore';
+import type { ProjectDocument } from '../model';
 import { useDocumentStore, useToolStore } from '../store';
 import {
   getContrastRatio,
@@ -18,6 +20,13 @@ export type SaveStatus =
   'loading' | 'saved' | 'saving' | 'error' | 'corrupted' | 'readonly';
 
 const AUTOSAVE_DEBOUNCE_MS = 1000;
+
+function ensureReadableInkForSlide(backgroundColor: string) {
+  const toolState = useToolStore.getState();
+  if (getContrastRatio(toolState.color, backgroundColor) < MIN_VISIBLE_CONTRAST_RATIO) {
+    toolState.setColor(getReadableDefaultInk(backgroundColor));
+  }
+}
 
 export function useAutosave() {
   const [status, setStatus] = useState<SaveStatus>('loading');
@@ -56,18 +65,11 @@ export function useAutosave() {
     }
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    let initialized = false;
-
-    const initStorage = async () => {
-      if (initialized) return;
-      initialized = true;
-      void requestPersistentStorage();
-
+  const loadLatestFromStorage = useCallback(
+    async (isCancelled: () => boolean, isResume = false) => {
       try {
         const result = await loadLatestProjectDocument();
-        if (cancelled) return;
+        if (isCancelled()) return;
 
         if (result.status === 'corrupted') {
           corruptedDataRef.current = result.rawData;
@@ -79,17 +81,14 @@ export function useAutosave() {
 
         if (result.status === 'ok') {
           useDocumentStore.getState().loadDocument(result.document);
+          if (isResume) {
+            useHistoryStore.getState().resetAllHistory();
+          }
           const firstSlide = result.document.slides[0];
           if (firstSlide) {
-            const toolState = useToolStore.getState();
-            if (
-              getContrastRatio(toolState.color, firstSlide.background.color) <
-              MIN_VISIBLE_CONTRAST_RATIO
-            ) {
-              toolState.setColor(getReadableDefaultInk(firstSlide.background.color));
-            }
+            ensureReadableInkForSlide(firstSlide.background.color);
           }
-        } else if (!isReadOnlyRef.current) {
+        } else if (!isReadOnlyRef.current && !isResume) {
           const current = useDocumentStore.getState();
           const slides = current.project.slideIds
             .map((id) => current.slidesById[id])
@@ -108,29 +107,51 @@ export function useAutosave() {
           }
         }
       } catch {
-        if (cancelled) return;
+        if (isCancelled()) return;
         readyToSaveRef.current = true;
         setStatus('error');
         setErrorMessage('Could not read saved work from this device.');
       }
-    };
+    },
+    [flushNow],
+  );
 
-    const lockHandle = acquireTabLock((lockStatus) => {
-      if (cancelled) return;
-      if (lockStatus === 'readonly') {
-        isReadOnlyRef.current = true;
-        setStatus('readonly');
-      } else {
-        isReadOnlyRef.current = false;
-      }
-      void initStorage();
+  useEffect(() => {
+    let cancelled = false;
+    let initialized = false;
+
+    const lockHandle = acquireTabLock({
+      onStatusChange: (lockStatus) => {
+        if (cancelled) return;
+        if (lockStatus === 'readonly') {
+          isReadOnlyRef.current = true;
+          setStatus('readonly');
+        } else {
+          isReadOnlyRef.current = false;
+        }
+        if (!initialized) {
+          initialized = true;
+          void requestPersistentStorage();
+          void loadLatestFromStorage(() => cancelled, false);
+        }
+      },
+      onResume: () => {
+        if (cancelled) return;
+        const current = useDocumentStore.getState();
+        // Only overwrite in-memory state when no local changes are waiting to flush.
+        if (!current.projectDirty && current.dirtySlideIds.length === 0) {
+          void loadLatestFromStorage(() => cancelled, true);
+        } else {
+          void flushNow();
+        }
+      },
     });
 
     return () => {
       cancelled = true;
       lockHandle.release();
     };
-  }, [flushNow]);
+  }, [flushNow, loadLatestFromStorage]);
 
   // Debounced autosave ~1s after last change.
   const dirtySlideIds = useDocumentStore((state) => state.dirtySlideIds);
@@ -194,11 +215,39 @@ export function useAutosave() {
     );
   }, []);
 
+  /**
+   * Opens a validated backup copy as a brand-new project in storage so the
+   * teacher's previously saved board is never overwritten.
+   */
+  const openBackupCopy = useCallback(async (doc: ProjectDocument): Promise<boolean> => {
+    if (isReadOnlyRef.current) return false;
+    useHistoryStore.getState().resetAllHistory();
+    useDocumentStore.getState().loadDocument(doc);
+    const firstSlide = doc.slides[0];
+    if (firstSlide) {
+      ensureReadableInkForSlide(firstSlide.background.color);
+    }
+    setStatus('saving');
+    try {
+      await saveFullDocument(doc);
+      useDocumentStore.getState().markSaved(doc.project.slideIds, true);
+      readyToSaveRef.current = true;
+      setStatus('saved');
+      setErrorMessage(null);
+      return true;
+    } catch {
+      setStatus('error');
+      setErrorMessage('Opened as a copy, but could not save it to this device.');
+      return false;
+    }
+  }, []);
+
   return {
     status,
     errorMessage,
     readOnly: status === 'readonly' || status === 'corrupted',
     downloadBackup,
+    openBackupCopy,
     flushNow,
   };
 }

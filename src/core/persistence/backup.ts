@@ -1,0 +1,101 @@
+import {
+  parseProjectDocument,
+  type ParseResult,
+  type ProjectDocument,
+  type Slide,
+} from '../model';
+import { createId } from '../../shared/utils/id';
+
+export const MAX_BACKUP_FILE_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Parses and validates an untrusted backup JSON string, returning a fresh
+ * copy with new project/slide IDs so opening a backup never overwrites
+ * existing saved work.
+ */
+export function parseBackupAsNewCopy(rawText: string): ParseResult<ProjectDocument> {
+  if (!rawText.trim()) {
+    return {
+      ok: false,
+      error: 'That file is empty. Please choose a Smartboard backup file.',
+    };
+  }
+
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(rawText);
+  } catch {
+    return {
+      ok: false,
+      error:
+        'Could not open that file because it is damaged or not a Smartboard backup.',
+    };
+  }
+
+  const result = parseProjectDocument(parsedJson);
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: `Could not open that file: ${result.error} Your current board is safe.`,
+    };
+  }
+
+  return { ok: true, data: cloneAsNewProjectCopy(result.data) };
+}
+
+/**
+ * Assigns fresh IDs to the project and every page so the backup is stored
+ * alongside existing work instead of overwriting it.
+ */
+export function cloneAsNewProjectCopy(source: ProjectDocument): ProjectDocument {
+  const slideIdMap = new Map<string, string>();
+  const clonedSlides: Slide[] = source.slides.map((slide) => {
+    const newSlideId = createId();
+    slideIdMap.set(slide.id, newSlideId);
+    return {
+      ...slide,
+      id: newSlideId,
+      elements: slide.elements.map((element) => ({ ...element, id: createId() })),
+    };
+  });
+
+  const nextSlideIds = source.project.slideIds
+    .map((oldId) => slideIdMap.get(oldId))
+    .filter((id): id is string => id !== undefined);
+
+  const rawName = source.project.name.trim() || 'Untitled lesson';
+  const copyName = rawName.endsWith('(copy)') ? rawName : `${rawName} (copy)`;
+
+  return {
+    project: {
+      ...source.project,
+      id: createId(),
+      name: copyName,
+      slideIds: nextSlideIds,
+      updatedAt: Date.now(),
+    },
+    slides: clonedSlides,
+  };
+}
+
+export async function readBackupFile(
+  file: File,
+): Promise<ParseResult<ProjectDocument>> {
+  if (file.size > MAX_BACKUP_FILE_BYTES) {
+    return {
+      ok: false,
+      error:
+        'That file is too large to open safely. Please pick a smaller backup file.',
+    };
+  }
+
+  try {
+    const text = await file.text();
+    return parseBackupAsNewCopy(text);
+  } catch {
+    return {
+      ok: false,
+      error: 'Could not read that file. Please try selecting it again.',
+    };
+  }
+}

@@ -54,6 +54,18 @@ export function TopBar({
           </>
         ) : (
           <>
+            <a
+              href={import.meta.env.BASE_URL}
+              aria-label="SKETORA home"
+              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md px-1.5 text-sm font-bold text-ink no-underline hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}favicon-32.png`}
+                alt="SKETORA"
+                className="h-7 w-7 rounded-sm"
+              />
+              <span className="hidden min-[900px]:inline">SKETORA</span>
+            </a>
             {onOpenProjects ? (
               <Button
                 variant="ghost"

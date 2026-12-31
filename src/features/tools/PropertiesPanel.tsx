@@ -21,6 +21,7 @@ export interface PropertiesPanelProps {
   elementCount: number;
   readOnly?: boolean;
   onOpenProjects?: () => void;
+  onOpenMaths?: () => void;
   onOpenExport?: () => void;
   onSaveCopy?: () => void;
   onOpenCopyFile?: (file: File) => void;
@@ -34,6 +35,7 @@ export function PropertiesPanel({
   elementCount,
   readOnly = false,
   onOpenProjects,
+  onOpenMaths,
   onOpenExport,
   onSaveCopy,
   onOpenCopyFile,
@@ -395,6 +397,12 @@ export function PropertiesPanel({
       {onOpenProjects ? (
         <Button variant="secondary" onClick={onOpenProjects} className="w-full">
           <span>Your boards</span>
+        </Button>
+      ) : null}
+
+      {onOpenMaths ? (
+        <Button variant="secondary" onClick={onOpenMaths} className="w-full">
+          <span>Maths tools</span>
         </Button>
       ) : null}
 

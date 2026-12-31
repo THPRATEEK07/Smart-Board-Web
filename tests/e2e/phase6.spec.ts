@@ -1,0 +1,42 @@
+import { expect, test } from '@playwright/test';
+
+test('Phase 6: calculator (DEG/RAD), multi-function graph, and KaTeX equation', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Maths tools flow verified on desktop');
+
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/');
+
+  // 1. Calculator: sin(30) in DEG = 0.5, add to page
+  await page.getByRole('button', { name: 'Maths', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Maths tools' })).toBeVisible();
+  await page.getByTestId('calc-input').fill('sin(30) + 2');
+  await page.getByRole('button', { name: '=', exact: true }).click();
+  await expect(page.getByTestId('calc-result')).toContainText('2.5');
+  await page.getByRole('button', { name: 'Add result to page' }).click();
+  await expect(page.getByTestId('selection-menu')).toBeVisible();
+
+  // 2. Graph tab: preview renders and adds to page
+  await page.getByRole('button', { name: 'Maths', exact: true }).click();
+  await page.getByRole('tab', { name: 'Graph' }).click();
+  await expect(page.getByLabel('Graph preview')).toBeVisible();
+  await page.screenshot({ path: 'test-results/p6-graph-dialog.png' });
+  await page.getByRole('button', { name: 'Add graph to page' }).click();
+  await expect(page.getByTestId('selection-menu')).toBeVisible();
+
+  // 3. Equation tab: KaTeX renders locally and inserts readable equation
+  await page.getByRole('button', { name: 'Maths', exact: true }).click();
+  await page.getByRole('tab', { name: 'Equation' }).click();
+  await expect(page.getByTestId('equation-preview').locator('.katex')).toBeVisible();
+  await page.screenshot({ path: 'test-results/p6-equation-dialog.png' });
+  await page.getByRole('button', { name: 'Add equation to page' }).click();
+  await expect(page.getByTestId('selection-menu')).toBeVisible();
+
+  expect(errors).toEqual([]);
+});

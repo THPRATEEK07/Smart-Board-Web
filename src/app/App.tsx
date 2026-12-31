@@ -1,8 +1,11 @@
-import { useCallback, useRef, useState } from 'react';
-import { redoCurrentSlide, undoCurrentSlide } from '../core/history/historyStore';
+import { lazy, Suspense, useCallback, useRef, useState } from 'react';
+import { screenToSlide } from '../core/canvas/coordinates';
+import { commitSlideElementsChange, redoCurrentSlide, undoCurrentSlide } from '../core/history/historyStore';
+import type { BoardImageElement, TextElement } from '../core/model';
+import { saveImageAsset } from '../core/persistence/assets';
 import { readBackupFile } from '../core/persistence/backup';
 import { useAutosave } from '../core/persistence/useAutosave';
-import { useDocumentStore, useToolStore, type DeletedSlideInfo } from '../core/store';
+import { useDocumentStore, useToolStore, useViewportStore, type DeletedSlideInfo } from '../core/store';
 import { useImageDropAndPaste } from '../features/images/useImageDropAndPaste';
 import { ExportDialog } from '../features/export/ExportDialog';
 import { importPdfToSlides, type PdfImportProgress } from '../features/pdf/pdfImporter';
@@ -16,6 +19,9 @@ import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
 import { useLayoutMode } from '../shared/hooks/useLayoutMode';
 import { Button, Dialog, Sheet, type ToastTone } from '../shared/ui';
 import { cn } from '../shared/utils/cn';
+import { createId } from '../shared/utils/id';
+
+const LazyMathsDialog = lazy(() => import('../features/math/MathsDialog'));
 import { AppNotifications } from './AppNotifications';
 import { SlideBoard } from './SlideBoard';
 import { StatusBanner } from './StatusBanner';
@@ -48,6 +54,7 @@ export function App() {
   const [pagesSheetOpen, setPagesSheetOpen] = useState(false);
   const [optionsSheetOpen, setOptionsSheetOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [mathsOpen, setMathsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<PdfImportProgress | null>(null);
   const pdfAbortRef = useRef<AbortController | null>(null);
@@ -129,6 +136,69 @@ export function App() {
     [insertSlides, readOnly],
   );
 
+  const handleInsertMathText = useCallback(
+    (text: string) => {
+      if (readOnly || !activeSlide) return;
+      const vp = useViewportStore.getState();
+      const center = screenToSlide(
+        { x: vp.containerWidth / 2 || 600, y: vp.containerHeight / 2 || 360 },
+        vp,
+      );
+      const toolState = useToolStore.getState();
+      const el: TextElement = {
+        id: createId(),
+        type: 'text',
+        text,
+        x: Math.max(40, Math.min(activeSlide.width - 420, center.x - 200)),
+        y: Math.max(40, Math.min(activeSlide.height - 120, center.y - 40)),
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 1,
+        width: 480,
+        height: 96,
+        fontSize: 44,
+        color: toolState.color,
+        align: 'left',
+      };
+      commitSlideElementsChange(activeSlideId, (draft) => {
+        draft.push(el);
+      });
+      toolState.setActiveTool('select');
+      actions.selection.selectOnly(el.id);
+    },
+    [actions.selection, activeSlide, activeSlideId, readOnly],
+  );
+
+  const handleInsertGraphBlob = useCallback(
+    async (blob: Blob, width: number, height: number, alt: string) => {
+      if (readOnly || !activeSlide) return;
+      const assetId = await saveImageAsset(blob, 'image/png');
+      const fitW = Math.min(activeSlide.width * 0.6, width);
+      const fitH = (height / Math.max(1, width)) * fitW;
+      const imgEl: BoardImageElement = {
+        id: createId(),
+        type: 'image',
+        assetId,
+        x: (activeSlide.width - fitW) / 2,
+        y: (activeSlide.height - fitH) / 2,
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 1,
+        width: fitW,
+        height: fitH,
+        alt,
+      };
+      commitSlideElementsChange(activeSlideId, (draft) => {
+        draft.unshift(imgEl);
+      });
+      useToolStore.getState().setActiveTool('select');
+      actions.selection.selectOnly(imgEl.id);
+    },
+    [actions.selection, activeSlide, activeSlideId, readOnly],
+  );
+
   const handleImageFile = useCallback(
     async (file: File) => {
       setOptionsSheetOpen(false);
@@ -203,6 +273,7 @@ export function App() {
           saveStatus={autosave.status}
           onDownloadBackup={autosave.downloadBackup}
           onOpenProjects={() => setProjectsOpen(true)}
+          onOpenMaths={() => setMathsOpen(true)}
           onOpenExport={() => setExportOpen(true)}
           onOpenPages={() => setPagesSheetOpen(true)}
           onOpenOptions={() => setOptionsSheetOpen(true)}
@@ -297,6 +368,10 @@ export function App() {
             setOptionsSheetOpen(false);
             setProjectsOpen(true);
           }}
+          onOpenMaths={() => {
+            setOptionsSheetOpen(false);
+            setMathsOpen(true);
+          }}
           onOpenExport={() => {
             setOptionsSheetOpen(false);
             setExportOpen(true);
@@ -336,6 +411,17 @@ export function App() {
           setNotice({ message, tone });
         }}
       />
+
+      {mathsOpen ? (
+        <Suspense fallback={null}>
+          <LazyMathsDialog
+            open={mathsOpen}
+            onOpenChange={setMathsOpen}
+            onInsertText={handleInsertMathText}
+            onInsertGraph={handleInsertGraphBlob}
+          />
+        </Suspense>
+      ) : null}
 
       {pdfProgress ? (
         <Dialog

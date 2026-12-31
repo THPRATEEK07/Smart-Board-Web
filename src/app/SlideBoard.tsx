@@ -5,6 +5,10 @@ import { assertNever, type Slide } from '../core/model';
 import { DEFAULT_SHAPE_FILL_OPACITY, useViewportStore } from '../core/store';
 import { ImageCropModal } from '../features/images/ImageCropModal';
 import { ImageNode } from '../features/images/ImageNode';
+import {
+  areElementsSingleGroup,
+  hasGroupedElement,
+} from '../features/selection/groupAndLayer';
 import { getSelectionBounds } from '../features/selection/selectionGeometry';
 import { SelectionMenu } from '../features/selection/SelectionMenu';
 import { SelectionOverlay } from '../features/selection/SelectionOverlay';
@@ -68,15 +72,9 @@ export function SlideBoard({
       el.type === 'shape' && isFillableShape(el.shape),
   );
   const firstFillable = selectedFillableShapes[0] ?? null;
-
-  // Render images -> shapes -> text -> strokes so writing always stays visible
-  // on top of images and filled shapes.
-  const orderedElements = [
-    ...slide.elements.filter((el) => el.type === 'image'),
-    ...slide.elements.filter((el) => el.type === 'shape'),
-    ...slide.elements.filter((el) => el.type === 'text'),
-    ...slide.elements.filter((el) => el.type === 'stroke'),
-  ];
+  const isLocked = selectedElements.some((el) => Boolean(el.locked));
+  const canGroup = selectedElements.length >= 2 && !areElementsSingleGroup(selectedElements);
+  const canUngroup = hasGroupedElement(selectedElements);
 
   return (
     <>
@@ -96,12 +94,14 @@ export function SlideBoard({
           <SelectionOverlay
             bounds={selectionBounds}
             scale={scale}
+            isLocked={isLocked}
             selectedAngle={selectedAngle}
             marqueeRect={actions.selection.marqueeRect}
             lassoPoints={actions.selection.lassoPoints}
+            polygonDraftPoints={actions.polygonDraftPoints}
           />
         }
-        committedChildren={orderedElements.map((element) => {
+        committedChildren={slide.elements.map((element) => {
           switch (element.type) {
             case 'image':
               return <ImageNode key={element.id} element={element} />;
@@ -137,6 +137,7 @@ export function SlideBoard({
 
       {selectionBounds && !croppingImage && !editingText ? (
         <SelectionMenu
+          key={actions.selection.selectedIds.join(',')}
           bounds={selectionBounds}
           viewport={{ scale, offsetX, offsetY }}
           hasClipboard={actions.selection.hasClipboard}
@@ -175,7 +176,56 @@ export function SlideBoard({
                 }
               : undefined
           }
+          arrangeProps={
+            !readOnly
+              ? {
+                  isLocked,
+                  canGroup,
+                  canUngroup,
+                  onGroup: actions.selection.groupSelected,
+                  onUngroup: actions.selection.ungroupSelected,
+                  onToggleLock: actions.selection.toggleLockSelected,
+                  onReorderLayer: actions.selection.reorderLayerSelected,
+                }
+              : undefined
+          }
         />
+      ) : null}
+
+      {actions.polygonDraftPoints.length > 0 ? (
+        <div
+          role="toolbar"
+          aria-label="Freeform polygon actions"
+          data-testid="polygon-draft-bar"
+          className="fixed top-16 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 shadow-lg"
+          style={{ zIndex: 'var(--sb-z-topbar)' }}
+        >
+          <span className="text-sm font-bold text-ink">
+            {actions.polygonDraftPoints.length} points
+          </span>
+          <button
+            type="button"
+            disabled={actions.polygonDraftPoints.length < 3}
+            onClick={actions.handleFinishPolygon}
+            className="min-h-10 cursor-pointer rounded-md bg-accent px-3 text-sm font-bold text-on-accent disabled:opacity-40"
+          >
+            Finish shape
+          </button>
+          <button
+            type="button"
+            onClick={actions.handleUndoPolygonPoint}
+            className="min-h-10 cursor-pointer rounded-md border border-border px-2.5 text-sm font-bold text-ink hover:bg-surface-hover"
+          >
+            Undo point
+          </button>
+          <button
+            type="button"
+            onClick={actions.handleCancelPolygon}
+            className="min-h-10 cursor-pointer rounded-md border border-border px-2.5 text-sm font-bold text-ink hover:bg-surface-hover"
+          >
+            Cancel
+          </button>
+        </div>
       ) : null}
 
       {croppingImage && croppingImage.type === 'image' ? (

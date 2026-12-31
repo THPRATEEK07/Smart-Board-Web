@@ -19,6 +19,7 @@ export const baseElementSchema = z.object({
   scaleY: z.number().finite().positive(),
   opacity: z.number().finite().min(0).max(1),
   locked: z.boolean().optional(),
+  groupId: z.string().min(1).optional(),
 });
 
 export const strokeSchema = baseElementSchema.extend({
@@ -48,6 +49,7 @@ export const shapeKindSchema = z.enum([
   'pentagon',
   'hexagon',
   'polygon',
+  'custom-polygon',
   'octagon',
   'star',
   'cube',
@@ -74,6 +76,7 @@ export const shapeSchema = baseElementSchema.extend({
     .regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour')
     .optional(),
   fillOpacity: z.number().finite().min(0).max(1).optional(),
+  customPoints: z.array(z.number().finite()).min(6).max(400).optional(),
   angleDeg: z.number().finite().min(0).max(360).optional(),
   arm1AngleDeg: z.number().finite().min(0).max(360).optional(),
   arm2AngleDeg: z.number().finite().min(0).max(360).optional(),

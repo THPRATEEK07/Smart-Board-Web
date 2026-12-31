@@ -1,3 +1,4 @@
+import { Pentagon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ShapeKind } from '../../core/model';
 import { useToolStore } from '../../core/store';
@@ -13,10 +14,15 @@ import { ShapeSvgPreview } from './ShapeSvgThumbnail';
 
 export interface ShapesPopupProps {
   onPickShape: (kind: ShapeKind) => void;
+  onStartPolygon?: () => void;
   onClose: () => void;
 }
 
-export function ShapesPopup({ onPickShape, onClose }: ShapesPopupProps) {
+export function ShapesPopup({
+  onPickShape,
+  onStartPolygon,
+  onClose,
+}: ShapesPopupProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [category, setCategory] = useState<ShapeCategory>('2d');
   const fillColor = useToolStore((state) => state.shapeFillColor);
@@ -126,6 +132,23 @@ export function ShapesPopup({ onPickShape, onClose }: ShapesPopupProps) {
           );
         })}
       </div>
+
+      {category === '2d' && onStartPolygon ? (
+        <button
+          type="button"
+          onClick={() => {
+            onStartPolygon();
+            onClose();
+          }}
+          className={cn(
+            'mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed border-accent bg-accent-soft/60 px-3 text-sm font-bold text-accent',
+            'hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+          )}
+        >
+          <Pentagon className="h-4 w-4" aria-hidden="true" />
+          <span>Draw custom polygon</span>
+        </button>
+      ) : null}
 
       {supportsFill ? (
         <div className="mt-2.5">

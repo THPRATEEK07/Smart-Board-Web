@@ -19,6 +19,14 @@ import {
 } from '../shapes/angleGeometry';
 import { cloneElementsWithOffset, useClipboardStore } from './clipboardStore';
 import {
+  expandSelectionToGroups,
+  groupElements,
+  reorderElementsLayer,
+  setElementsLocked,
+  ungroupElements,
+  type LayerAction,
+} from './groupAndLayer';
+import {
   angleBetweenDeg,
   boxesIntersect,
   doesElementIntersectLasso,
@@ -111,12 +119,13 @@ export function useSelectionController({
       const rotateOffset = 42 / safeScale;
 
       const selectedElements = getCurrentSelected();
+      const hasLocked = selectedElements.some((el) => Boolean(el.locked));
       const bounds = getSelectionBounds(selectedElements);
 
       event.currentTarget.setPointerCapture?.(event.pointerId);
       pointerIdRef.current = event.pointerId;
 
-      if (!readOnly && bounds) {
+      if (!readOnly && bounds && !hasLocked) {
         // 0. Draggable angle arms when a single angle shape is selected
         if (selectedElements.length === 1) {
           const single = selectedElements[0];
@@ -206,19 +215,14 @@ export function useSelectionController({
         }
       }
 
-      // 4. Tap directly on an element (strokes on top, text, shapes, images underneath)
-      const hitOrder = [
-        ...slide.elements.filter((el) => el.type === 'image'),
-        ...slide.elements.filter((el) => el.type === 'shape'),
-        ...slide.elements.filter((el) => el.type === 'text'),
-        ...slide.elements.filter((el) => el.type === 'stroke'),
-      ];
-      for (let i = hitOrder.length - 1; i >= 0; i -= 1) {
-        const el = hitOrder[i];
+      // 4. Tap directly on an element (respects actual slide.elements layer order)
+      for (let i = slide.elements.length - 1; i >= 0; i -= 1) {
+        const el = slide.elements[i];
         if (!el) continue;
         if (hitTestElement(el, point, 16 / safeScale)) {
-          selectOnly(el.id);
-          if (!readOnly) {
+          const expanded = expandSelectionToGroups(slide.elements, [el.id]);
+          setSelection(expanded);
+          if (!readOnly && !expanded.some((id) => slide.elements.find((x) => x.id === id)?.locked)) {
             dragRef.current = {
               kind: 'move',
               start: point,
@@ -240,7 +244,7 @@ export function useSelectionController({
         setMarqueeRect({ x: point.x, y: point.y, width: 0, height: 0 });
       }
     },
-    [clearSelection, getCurrentSelected, readOnly, selectOnly, slideId],
+    [clearSelection, getCurrentSelected, readOnly, setSelection, slideId],
   );
 
   const handlePointerMove = useCallback(
@@ -330,7 +334,7 @@ export function useSelectionController({
             const ids = slide.elements
               .filter((el) => doesElementIntersectLasso(el, lassoRef.current))
               .map((el) => el.id);
-            setSelection(ids);
+            setSelection(expandSelectionToGroups(slide.elements, ids));
           } else {
             const box = normalizeRect(drag.start, getSlidePoint(event, rect));
             if (box.width > 4 || box.height > 4) {
@@ -340,7 +344,7 @@ export function useSelectionController({
                   return bounds ? boxesIntersect(bounds, box) : false;
                 })
                 .map((el) => el.id);
-              setSelection(ids);
+              setSelection(expandSelectionToGroups(slide.elements, ids));
             }
           }
         }
@@ -383,7 +387,7 @@ export function useSelectionController({
   const duplicateSelected = useCallback(() => {
     if (readOnly) return;
     const items = getCurrentSelected();
-    if (items.length === 0) return;
+    if (items.length === 0 || items.some((el) => Boolean(el.locked))) return;
     const cloned = cloneElementsWithOffset(items);
     commitSlideElementsChange(slideId, (draft) => {
       draft.push(...cloned);
@@ -393,8 +397,9 @@ export function useSelectionController({
 
   const deleteSelected = useCallback(() => {
     if (readOnly) return;
-    const idSet = new Set(useSelectionStore.getState().selectedIds);
-    if (idSet.size === 0) return;
+    const items = getCurrentSelected();
+    if (items.length === 0 || items.some((el) => Boolean(el.locked))) return;
+    const idSet = new Set(items.map((el) => el.id));
     commitSlideElementsChange(slideId, (draft) => {
       for (let i = draft.length - 1; i >= 0; i -= 1) {
         const el = draft[i];
@@ -404,7 +409,63 @@ export function useSelectionController({
       }
     });
     clearSelection();
-  }, [clearSelection, readOnly, slideId]);
+  }, [clearSelection, getCurrentSelected, readOnly, slideId]);
+
+  const groupSelected = useCallback(() => {
+    if (readOnly) return;
+    const ids = useSelectionStore.getState().selectedIds;
+    if (ids.length < 2) return;
+    const slide = useDocumentStore.getState().slidesById[slideId];
+    if (!slide) return;
+    const next = groupElements(slide.elements, ids);
+    recordElementsSnapshotEntry(slideId, slide.elements, next);
+    useDocumentStore.getState().replaceSlideElements(slideId, next);
+  }, [readOnly, slideId]);
+
+  const ungroupSelected = useCallback(() => {
+    if (readOnly) return;
+    const ids = useSelectionStore.getState().selectedIds;
+    if (ids.length === 0) return;
+    const slide = useDocumentStore.getState().slidesById[slideId];
+    if (!slide) return;
+    const next = ungroupElements(slide.elements, ids);
+    recordElementsSnapshotEntry(slideId, slide.elements, next);
+    useDocumentStore.getState().replaceSlideElements(slideId, next);
+  }, [readOnly, slideId]);
+
+  const toggleLockSelected = useCallback(() => {
+    if (readOnly) return;
+    const items = getCurrentSelected();
+    if (items.length === 0) return;
+    const slide = useDocumentStore.getState().slidesById[slideId];
+    if (!slide) return;
+    const shouldLock = !items.every((el) => Boolean(el.locked));
+    const next = setElementsLocked(
+      slide.elements,
+      items.map((el) => el.id),
+      shouldLock,
+    );
+    recordElementsSnapshotEntry(slideId, slide.elements, next);
+    useDocumentStore.getState().replaceSlideElements(slideId, next);
+  }, [getCurrentSelected, readOnly, slideId]);
+
+  const reorderLayerSelected = useCallback(
+    (action: LayerAction) => {
+      if (readOnly) return;
+      const items = getCurrentSelected();
+      if (items.length === 0 || items.some((el) => Boolean(el.locked))) return;
+      const slide = useDocumentStore.getState().slidesById[slideId];
+      if (!slide) return;
+      const next = reorderElementsLayer(
+        slide.elements,
+        items.map((el) => el.id),
+        action,
+      );
+      recordElementsSnapshotEntry(slideId, slide.elements, next);
+      useDocumentStore.getState().replaceSlideElements(slideId, next);
+    },
+    [getCurrentSelected, readOnly, slideId],
+  );
 
   return {
     selectedIds,
@@ -421,6 +482,10 @@ export function useSelectionController({
     pasteClipboard,
     duplicateSelected,
     deleteSelected,
+    groupSelected,
+    ungroupSelected,
+    toggleLockSelected,
+    reorderLayerSelected,
     selectOnly,
     clearSelection,
   };

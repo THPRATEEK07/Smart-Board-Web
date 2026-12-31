@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { StrokeTool } from '../model';
 import { DEFAULT_INK_COLOR, DEFAULT_STROKE_WIDTH } from '../../shared/tokens/palette';
 
-export type ActiveTool = 'pen' | 'eraser' | 'select' | 'hand' | 'laser' | 'text';
+export type ActiveTool = 'pen' | 'eraser' | 'select' | 'hand' | 'laser' | 'text' | 'polygon';
 export type SelectionMode = 'box' | 'lasso';
 export type EraserMode = 'stroke' | 'partial';
 

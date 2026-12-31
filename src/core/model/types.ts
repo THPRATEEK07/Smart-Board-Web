@@ -42,6 +42,7 @@ export type ShapeKind =
   | 'pentagon'
   | 'hexagon'
   | 'polygon'
+  | 'custom-polygon'
   | 'octagon'
   | 'star'
   // 3D (outline drawings)
@@ -66,6 +67,8 @@ export interface BaseElement {
   scaleY: number;
   opacity: number;
   locked?: boolean;
+  /** Optional group ID tying multiple elements together for selection & transforms. */
+  groupId?: string;
 }
 
 export interface Stroke extends BaseElement {
@@ -87,6 +90,8 @@ export interface ShapeElement extends BaseElement {
   fillColor?: string;
   /** Optional fill opacity [0..1] for closed 2D/3D shapes. */
   fillOpacity?: number;
+  /** Flat local vertices [x0, y0, x1, y1, ...] for `custom-polygon`. */
+  customPoints?: number[];
   /** Angle sweep in degrees [0..360] (used by `angle`). */
   angleDeg?: number;
   /** Direction of Arm 1 in math CCW degrees [0..360). Defaults to 0. */

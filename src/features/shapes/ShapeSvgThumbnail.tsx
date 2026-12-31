@@ -18,6 +18,7 @@ export interface ShapeSvgPreviewProps {
   color: string;
   strokeWidth: number;
   fill?: string;
+  customPoints?: readonly number[];
   angleElement?: ShapeElement;
 }
 
@@ -28,6 +29,7 @@ export function ShapeSvgPreview({
   color,
   strokeWidth,
   fill,
+  customPoints,
   angleElement,
 }: ShapeSvgPreviewProps) {
   const sw = Math.max(4, strokeWidth);
@@ -64,7 +66,7 @@ export function ShapeSvgPreview({
     );
   }
 
-  const spec = buildShapeSpec(kind, width, height);
+  const spec = buildShapeSpec(kind, width, height, customPoints);
   return (
     <>
       {spec.fillSilhouette && shapeFill !== 'none' ? (
@@ -180,6 +182,7 @@ export function ShapeSvgThumbnail({
         color={color}
         strokeWidth={Math.max(6, element.strokeWidth)}
         fill={resolvedFill}
+        customPoints={element.customPoints}
         angleElement={element}
       />
     </g>

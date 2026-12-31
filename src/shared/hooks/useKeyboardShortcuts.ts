@@ -7,6 +7,8 @@ export interface ShortcutHandlers {
   onRedo?: () => void;
   onDuplicate?: () => void;
   onDeleteSelection?: () => void;
+  onGroup?: () => void;
+  onUngroup?: () => void;
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -46,6 +48,19 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers) {
         event.preventDefault();
         handlers.onDuplicate();
         return;
+      }
+
+      if (isMod && key === 'g') {
+        if (event.shiftKey && handlers.onUngroup) {
+          event.preventDefault();
+          handlers.onUngroup();
+          return;
+        }
+        if (!event.shiftKey && handlers.onGroup) {
+          event.preventDefault();
+          handlers.onGroup();
+          return;
+        }
       }
 
       if ((key === 'delete' || key === 'backspace') && handlers.onDeleteSelection) {

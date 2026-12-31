@@ -28,8 +28,11 @@ export const ShapeNode = memo(function ShapeNode({
   const dash = [sw * 2.2, sw * 1.6];
 
   const spec = useMemo(
-    () => (element.shape === 'angle' ? null : buildShapeSpec(element.shape, w, h)),
-    [element.shape, h, w],
+    () =>
+      element.shape === 'angle'
+        ? null
+        : buildShapeSpec(element.shape, w, h, element.customPoints),
+    [element.customPoints, element.shape, h, w],
   );
 
   return (

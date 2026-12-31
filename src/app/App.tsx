@@ -130,6 +130,8 @@ export function App() {
     onRedo: readOnly ? undefined : () => redoCurrentSlide(activeSlideId),
     onDuplicate: readOnly ? undefined : actions.selection.duplicateSelected,
     onDeleteSelection: readOnly ? undefined : actions.selection.deleteSelected,
+    onGroup: readOnly ? undefined : actions.selection.groupSelected,
+    onUngroup: readOnly ? undefined : actions.selection.ungroupSelected,
   });
 
   if (!activeSlide) {
@@ -214,6 +216,7 @@ export function App() {
         onOpenMore={() => setOptionsSheetOpen(true)}
         onPaste={actions.selection.pasteClipboard}
         onAddShape={actions.handleAddShape}
+        onStartPolygon={actions.handleStartPolygon}
         onAddImageFile={(file) => void handleImageFile(file)}
         onPasteImage={() => void imageDrop.pasteFromClipboardButton()}
         onExitPresent={handleExitPresentation}

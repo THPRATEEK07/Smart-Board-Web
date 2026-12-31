@@ -60,20 +60,32 @@ export function cloneAsNewProjectCopy(source: ProjectDocument): ProjectDocument 
   const clonedSlides: Slide[] = source.slides.map((slide) => {
     const newSlideId = createId();
     slideIdMap.set(slide.id, newSlideId);
+    const groupIdMap = new Map<string, string>();
+    const mapGroup = (oldId?: string) => {
+      if (!oldId) return undefined;
+      const existing = groupIdMap.get(oldId);
+      if (existing) return existing;
+      const next = createId();
+      groupIdMap.set(oldId, next);
+      return next;
+    };
     return {
       ...slide,
       id: newSlideId,
       elements: slide.elements.map((element) => {
+        const nextGroup = mapGroup(element.groupId);
+        const groupPatch = nextGroup ? { groupId: nextGroup } : {};
         if (element.type === 'image') {
           const remapped = assetIdMap.get(element.assetId) ?? element.assetId;
           return {
             ...element,
             id: createId(),
             assetId: remapped,
+            ...groupPatch,
             ...(element.crop ? { crop: { ...element.crop } } : {}),
           };
         }
-        return { ...element, id: createId() };
+        return { ...element, id: createId(), ...groupPatch };
       }),
     };
   });

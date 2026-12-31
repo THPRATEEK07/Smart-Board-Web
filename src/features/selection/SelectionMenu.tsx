@@ -1,8 +1,26 @@
-import { Ban, ClipboardPaste, Copy, CopyPlus, Crop, Pencil, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ArrowUpToLine,
+  Ban,
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
+  Crop,
+  Group,
+  Layers,
+  Lock,
+  Pencil,
+  Trash2,
+  Ungroup,
+  Unlock,
+} from 'lucide-react';
 import { useState } from 'react';
 import { slideToScreen, type ViewportState } from '../../core/canvas/coordinates';
 import { cn } from '../../shared/utils/cn';
 import { ShapeFillPicker } from '../shapes/ShapeFillPicker';
+import type { LayerAction } from './groupAndLayer';
 import type { RectBox } from './selectionGeometry';
 
 export interface SelectionFillProps {
@@ -10,6 +28,16 @@ export interface SelectionFillProps {
   fillOpacity: number;
   onChangeColor: (color: string | null) => void;
   onChangeOpacity: (opacity: number) => void;
+}
+
+export interface SelectionArrangeProps {
+  isLocked: boolean;
+  canGroup: boolean;
+  canUngroup: boolean;
+  onGroup: () => void;
+  onUngroup: () => void;
+  onToggleLock: () => void;
+  onReorderLayer: (action: LayerAction) => void;
 }
 
 export interface SelectionMenuProps {
@@ -24,6 +52,7 @@ export interface SelectionMenuProps {
   onCrop?: () => void;
   onEditText?: () => void;
   fillProps?: SelectionFillProps;
+  arrangeProps?: SelectionArrangeProps;
 }
 
 export function SelectionMenu({
@@ -38,8 +67,12 @@ export function SelectionMenu({
   onCrop,
   onEditText,
   fillProps,
+  arrangeProps,
 }: SelectionMenuProps) {
   const [fillOpen, setFillOpen] = useState(false);
+  const [arrangeOpen, setArrangeOpen] = useState(false);
+  const isLocked = Boolean(arrangeProps?.isLocked);
+
   const rightTop = slideToScreen(
     { x: bounds.x + bounds.width, y: bounds.y },
     viewport,
@@ -53,19 +86,14 @@ export function SelectionMenu({
     viewport,
   );
 
-  // Position cleanly beside the selection, or well above/below on narrow screens
-  // so it never blocks the move/resize/rotate handles.
-  const showCrop = Boolean(onCrop);
-  const showFill = Boolean(fillProps);
   const maxW = typeof window !== 'undefined' ? window.innerWidth - 16 : 1200;
-  const menuW = Math.min(maxW, showCrop || showFill ? 372 : 300);
+  const menuW = Math.min(maxW, 420);
   const maxH = typeof window !== 'undefined' ? window.innerHeight - 160 : 720;
 
   let left = rightTop.x + 16;
   let top = rightTop.y;
   if (left + menuW > maxW) {
     left = Math.max(8, Math.min(maxW - menuW, bottomCenter.x - menuW / 2));
-    // Prefer above the rotate handle when there is room; otherwise safely below.
     top = topCenter.y > 170 ? topCenter.y - 108 : bottomCenter.y + 32;
   }
   top = Math.max(64, Math.min(maxH, top));
@@ -92,8 +120,11 @@ export function SelectionMenu({
             type="button"
             aria-label="Fill"
             aria-expanded={fillOpen}
-            disabled={readOnly}
-            onClick={() => setFillOpen((open) => !open)}
+            disabled={readOnly || isLocked}
+            onClick={() => {
+              setArrangeOpen(false);
+              setFillOpen((open) => !open);
+            }}
             className={cn(btn, fillOpen && 'bg-accent-soft text-accent')}
           >
             {fillProps.fillColor ? (
@@ -115,7 +146,7 @@ export function SelectionMenu({
           <button
             type="button"
             aria-label="Edit text"
-            disabled={readOnly}
+            disabled={readOnly || isLocked}
             onClick={onEditText}
             className={btn}
           >
@@ -127,7 +158,7 @@ export function SelectionMenu({
           <button
             type="button"
             aria-label="Crop"
-            disabled={readOnly}
+            disabled={readOnly || isLocked}
             onClick={onCrop}
             className={btn}
           >
@@ -152,17 +183,40 @@ export function SelectionMenu({
         <button
           type="button"
           aria-label="Duplicate"
-          disabled={readOnly}
+          disabled={readOnly || isLocked}
           onClick={onDuplicate}
           className={btn}
         >
           <CopyPlus className="h-4 w-4" aria-hidden="true" />
           <span>Duplicate</span>
         </button>
+        {arrangeProps ? (
+          <button
+            type="button"
+            aria-label="Arrange"
+            aria-expanded={arrangeOpen}
+            disabled={readOnly}
+            onClick={() => {
+              setFillOpen(false);
+              setArrangeOpen((open) => !open);
+            }}
+            className={cn(
+              btn,
+              (arrangeOpen || isLocked) && 'bg-accent-soft text-accent',
+            )}
+          >
+            {isLocked ? (
+              <Lock className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Layers className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>{isLocked ? 'Locked' : 'Arrange'}</span>
+          </button>
+        ) : null}
         <button
           type="button"
           aria-label="Delete"
-          disabled={readOnly}
+          disabled={readOnly || isLocked}
           onClick={onDelete}
           className={cn(btn, 'text-danger hover:bg-danger-soft')}
         >
@@ -171,7 +225,7 @@ export function SelectionMenu({
         </button>
       </div>
 
-      {fillProps && fillOpen && !readOnly ? (
+      {fillProps && fillOpen && !readOnly && !isLocked ? (
         <div
           role="dialog"
           aria-label="Shape fill options"
@@ -187,6 +241,104 @@ export function SelectionMenu({
           />
         </div>
       ) : null}
+
+      {arrangeProps && arrangeOpen && !readOnly ? (
+        <div
+          role="dialog"
+          aria-label="Arrange options"
+          data-testid="selection-arrange-popover"
+          className="flex w-[min(19rem,calc(100vw-1rem))] flex-col gap-2 rounded-lg border border-border bg-surface p-2.5 shadow-lg"
+        >
+          <div className="grid grid-cols-2 gap-1.5">
+            {arrangeProps.canGroup ? (
+              <button
+                type="button"
+                aria-label="Group"
+                disabled={isLocked}
+                onClick={arrangeProps.onGroup}
+                className="flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-2 text-sm font-bold text-ink hover:bg-surface-hover disabled:opacity-40"
+              >
+                <Group className="h-4 w-4" aria-hidden="true" />
+                <span>Group</span>
+              </button>
+            ) : arrangeProps.canUngroup ? (
+              <button
+                type="button"
+                aria-label="Ungroup"
+                disabled={isLocked}
+                onClick={arrangeProps.onUngroup}
+                className="flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-2 text-sm font-bold text-ink hover:bg-surface-hover disabled:opacity-40"
+              >
+                <Ungroup className="h-4 w-4" aria-hidden="true" />
+                <span>Ungroup</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              aria-label={isLocked ? 'Unlock' : 'Lock'}
+              onClick={arrangeProps.onToggleLock}
+              className={cn(
+                'flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 text-sm font-bold',
+                !arrangeProps.canGroup && !arrangeProps.canUngroup && 'col-span-2',
+                isLocked
+                  ? 'border-warning bg-warning-soft text-warning'
+                  : 'border-border bg-surface text-ink hover:bg-surface-hover',
+              )}
+            >
+              {isLocked ? (
+                <Unlock className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Lock className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{isLocked ? 'Unlock' : 'Lock'}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 border-t border-border pt-2">
+            <button
+              type="button"
+              aria-label="Bring to front"
+              disabled={isLocked}
+              onClick={() => arrangeProps.onReorderLayer('front')}
+              className="flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-bold text-ink hover:bg-surface-hover disabled:opacity-40"
+            >
+              <ArrowUpToLine className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Front</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Send to back"
+              disabled={isLocked}
+              onClick={() => arrangeProps.onReorderLayer('back')}
+              className="flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-bold text-ink hover:bg-surface-hover disabled:opacity-40"
+            >
+              <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Back</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Bring forward"
+              disabled={isLocked}
+              onClick={() => arrangeProps.onReorderLayer('forward')}
+              className="flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-bold text-ink hover:bg-surface-hover disabled:opacity-40"
+            >
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Forward</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Send backward"
+              disabled={isLocked}
+              onClick={() => arrangeProps.onReorderLayer('backward')}
+              className="flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-bold text-ink hover:bg-surface-hover disabled:opacity-40"
+            >
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Backward</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
+

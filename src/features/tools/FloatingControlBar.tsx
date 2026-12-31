@@ -52,6 +52,7 @@ export interface FloatingControlBarProps {
   onOpenMore?: () => void;
   onPaste?: () => void;
   onAddShape?: (kind: ShapeKind) => void;
+  onStartPolygon?: () => void;
   onAddImageFile?: (file: File) => void;
   onPasteImage?: () => void;
   onExitPresent?: () => void;
@@ -72,6 +73,7 @@ export function FloatingControlBar({
   onOpenMore,
   onPaste,
   onAddShape,
+  onStartPolygon,
   onAddImageFile,
   onPasteImage,
   onExitPresent,
@@ -155,6 +157,7 @@ export function FloatingControlBar({
             <div className="pointer-events-auto">
               <ShapesPopup
                 onPickShape={onAddShape}
+                onStartPolygon={onStartPolygon}
                 onClose={() => setShapesOpen(false)}
               />
             </div>
@@ -279,6 +282,7 @@ export function FloatingControlBar({
           <div className="pointer-events-auto">
             <ShapesPopup
               onPickShape={onAddShape}
+              onStartPolygon={onStartPolygon}
               onClose={() => setShapesOpen(false)}
             />
           </div>

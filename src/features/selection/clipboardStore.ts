@@ -73,10 +73,29 @@ export function cloneElementsWithOffset(
   offsetX = PASTE_OFFSET,
   offsetY = PASTE_OFFSET,
 ): BoardElement[] {
-  return items.map((el) => ({
-    ...deepCloneElement(el),
-    id: createId(),
-    x: el.x + offsetX,
-    y: el.y + offsetY,
-  }));
+  const groupIdMap = new Map<string, string>();
+  return items.map((el) => {
+    const cloned = deepCloneElement(el);
+    let nextGroupId: string | undefined;
+    if (cloned.groupId) {
+      const existing = groupIdMap.get(cloned.groupId);
+      if (existing) {
+        nextGroupId = existing;
+      } else {
+        nextGroupId = createId();
+        groupIdMap.set(cloned.groupId, nextGroupId);
+      }
+    }
+    const base: BoardElement = {
+      ...cloned,
+      id: createId(),
+      x: el.x + offsetX,
+      y: el.y + offsetY,
+    };
+    if (nextGroupId) {
+      base.groupId = nextGroupId;
+    }
+    delete base.locked;
+    return base;
+  });
 }

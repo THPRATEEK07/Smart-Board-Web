@@ -3,7 +3,7 @@ import {
   doesStrokeHitPoint,
   splitStrokeByEraser,
 } from '../core/canvas/strokeGeometry';
-import { screenToSlide } from '../core/canvas/coordinates';
+import { screenToSlide, type Point2D } from '../core/canvas/coordinates';
 import { useLaserPointer } from '../core/canvas/useLaserPointer';
 import { useLiveDrawing } from '../core/canvas/useLiveDrawing';
 import {
@@ -24,13 +24,17 @@ import {
   useViewportStore,
   type DeletedSlideInfo,
 } from '../core/store';
+import { insertShapeRespectingInk } from '../features/selection/groupAndLayer';
 import { useSelectionController } from '../features/selection/useSelectionController';
 import { applyCropToImageElement } from '../features/images/cropGeometry';
 import {
   createCenteredImageElement,
   processImageFile,
 } from '../features/images/imageProcessor';
-import { createCenteredShape } from '../features/shapes/shapeDefaults';
+import {
+  createCenteredShape,
+  createCustomPolygonShape,
+} from '../features/shapes/shapeDefaults';
 import {
   getContrastRatio,
   getReadableDefaultInk,
@@ -66,6 +70,7 @@ export function useBoardActions({
     slideId: string;
     elementId: string;
   } | null>(null);
+  const [polygonDraftPoints, setPolygonDraftPoints] = useState<Point2D[]>([]);
 
   const editingTextId =
     editingTextTarget &&
@@ -139,7 +144,7 @@ export function useBoardActions({
         let changed = false;
         const nextElements: BoardElement[] = [];
         for (const el of slide.elements) {
-          if (el.type !== 'stroke') {
+          if (el.type !== 'stroke' || el.locked) {
             nextElements.push(el);
             continue;
           }
@@ -163,7 +168,7 @@ export function useBoardActions({
       }
 
       const hitIds = slide.elements
-        .filter((el) => el.type === 'stroke' && doesStrokeHitPoint(el, slidePoint))
+        .filter((el) => el.type === 'stroke' && !el.locked && doesStrokeHitPoint(el, slidePoint))
         .map((el) => el.id);
       if (hitIds.length === 0) return;
 
@@ -284,10 +289,58 @@ export function useBoardActions({
     [activeSlideId, selection, setEditingTextId],
   );
 
+  const handleFinishPolygon = useCallback(() => {
+    setPolygonDraftPoints((prev) => {
+      if (prev.length < 3 || readOnly) return [];
+      const toolState = useToolStore.getState();
+      const shape = createCustomPolygonShape(prev, toolState.color, toolState.strokeWidth, {
+        color: toolState.shapeFillColor,
+        opacity: toolState.shapeFillOpacity,
+      });
+      if (shape) {
+        commitSlideElementsChange(activeSlideId, (draft) => {
+          insertShapeRespectingInk(draft, shape);
+        });
+        toolState.setActiveTool('select');
+        selection.selectOnly(shape.id);
+      }
+      return [];
+    });
+  }, [activeSlideId, readOnly, selection]);
+
+  const handleStartPolygon = useCallback(() => {
+    if (readOnly) return;
+    setPolygonDraftPoints([]);
+    useToolStore.getState().setActiveTool('polygon');
+  }, [readOnly]);
+
+  const handleUndoPolygonPoint = useCallback(() => {
+    setPolygonDraftPoints((prev) => prev.slice(0, -1));
+  }, []);
+
+  const handleCancelPolygon = useCallback(() => {
+    setPolygonDraftPoints([]);
+    useToolStore.getState().setActiveTool('select');
+  }, []);
+
   const onStagePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, rect: DOMRect) => {
       const tool = useToolStore.getState().activeTool;
-      if (tool === 'laser') {
+      if (tool === 'polygon') {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const vp = useViewportStore.getState();
+        const pt = screenToSlide({ x: e.clientX - rect.left, y: e.clientY - rect.top }, vp);
+        const first = polygonDraftPoints[0];
+        if (
+          polygonDraftPoints.length >= 3 &&
+          first &&
+          Math.hypot(pt.x - first.x, pt.y - first.y) <= 24 / Math.max(0.1, vp.scale)
+        ) {
+          handleFinishPolygon();
+        } else {
+          setPolygonDraftPoints((prev) => [...prev, pt]);
+        }
+      } else if (tool === 'laser') {
         laser.handlePointerDown(e, rect);
       } else if (tool === 'text') {
         e.preventDefault();
@@ -300,12 +353,13 @@ export function useBoardActions({
         drawing.handlePointerDown(e, rect);
       }
     },
-    [drawing, handleCreateTextAt, laser, selection],
+    [drawing, handleCreateTextAt, handleFinishPolygon, laser, polygonDraftPoints, selection],
   );
 
   const onStagePointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, rect: DOMRect) => {
       const tool = useToolStore.getState().activeTool;
+      if (tool === 'polygon') return;
       if (tool === 'laser') {
         laser.handlePointerMove(e, rect);
       } else if (tool === 'select') {
@@ -320,6 +374,7 @@ export function useBoardActions({
   const onStagePointerUp = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, rect: DOMRect) => {
       const tool = useToolStore.getState().activeTool;
+      if (tool === 'polygon') return;
       if (tool === 'laser') {
         laser.handlePointerUp(e);
       } else if (tool === 'select') {
@@ -334,6 +389,7 @@ export function useBoardActions({
   const onStagePointerCancel = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>, rect?: DOMRect) => {
       const tool = useToolStore.getState().activeTool;
+      if (tool === 'polygon') return;
       if (tool === 'laser') {
         laser.handlePointerCancel(e);
       } else if (tool === 'select' && rect) {
@@ -361,7 +417,7 @@ export function useBoardActions({
         { color: toolState.shapeFillColor, opacity: toolState.shapeFillOpacity },
       );
       commitSlideElementsChange(activeSlideId, (draft) => {
-        draft.push(shape);
+        insertShapeRespectingInk(draft, shape);
       });
       toolState.setActiveTool('select');
       selection.selectOnly(shape.id);
@@ -451,6 +507,11 @@ export function useBoardActions({
     totalPages: slideIds.length,
     navigateByDelta,
     handleAddShape,
+    handleStartPolygon,
+    handleFinishPolygon,
+    handleUndoPolygonPoint,
+    handleCancelPolygon,
+    polygonDraftPoints,
     handleUpdateShapesFill,
     handleAddImageFile,
     handleApplyImageCrop,

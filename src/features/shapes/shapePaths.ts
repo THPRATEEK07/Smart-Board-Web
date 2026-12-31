@@ -99,7 +99,12 @@ function emptySpec(): ShapeGeometrySpec {
  * Shared vector geometry for Konva canvas, SVG thumbnails, and shape picker previews.
  * Guarantees crisp, identical appearance across white, black, and green pages.
  */
-export function buildShapeSpec(kind: ShapeKind, w: number, h: number): ShapeGeometrySpec {
+export function buildShapeSpec(
+  kind: ShapeKind,
+  w: number,
+  h: number,
+  customPoints?: readonly number[],
+): ShapeGeometrySpec {
   const s = emptySpec();
 
   switch (kind) {
@@ -152,6 +157,13 @@ export function buildShapeSpec(kind: ShapeKind, w: number, h: number): ShapeGeom
     case 'hexagon':
     case 'polygon':
       s.polylines.push({ points: regularPoly(w, h, 6), closed: true });
+      return s;
+    case 'custom-polygon':
+      if (customPoints && customPoints.length >= 6) {
+        s.polylines.push({ points: [...customPoints], closed: true });
+      } else {
+        s.polylines.push({ points: regularPoly(w, h, 5), closed: true });
+      }
       return s;
     case 'octagon':
       s.polylines.push({

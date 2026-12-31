@@ -124,3 +124,51 @@ export function createCenteredShape(
       : {}),
   };
 }
+
+/**
+ * Converts world-space polygon vertices into a tight bounding-box ShapeElement
+ * preserving fill colour/opacity and full select/transform/backup support.
+ */
+export function createCustomPolygonShape(
+  vertices: readonly Point2D[],
+  color: string,
+  strokeWidth: number,
+  fill?: { color: string | null; opacity: number },
+): ShapeElement | null {
+  if (vertices.length < 3) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const v of vertices) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+  }
+  const width = Math.max(16, maxX - minX);
+  const height = Math.max(16, maxY - minY);
+  const customPoints: number[] = [];
+  for (const v of vertices) {
+    customPoints.push(v.x - minX, v.y - minY);
+  }
+  return {
+    id: createId(),
+    type: 'shape',
+    shape: 'custom-polygon',
+    x: minX,
+    y: minY,
+    rotation: 0,
+    scaleX: 1,
+    scaleY: 1,
+    opacity: 1,
+    width,
+    height,
+    color,
+    strokeWidth: Math.max(4, strokeWidth),
+    customPoints,
+    ...(fill?.color
+      ? { fillColor: fill.color, fillOpacity: Math.min(1, Math.max(0.05, fill.opacity)) }
+      : {}),
+  };
+}

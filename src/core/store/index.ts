@@ -3,5 +3,10 @@ export {
   type DeletedSlideInfo,
   type DocumentState,
 } from './documentStore';
-export { useToolStore, type ActiveTool, type ToolState } from './toolStore';
+export {
+  DEFAULT_SHAPE_FILL_OPACITY,
+  useToolStore,
+  type ActiveTool,
+  type ToolState,
+} from './toolStore';
 export { useViewportStore, type ViewportStoreState } from './viewportStore';

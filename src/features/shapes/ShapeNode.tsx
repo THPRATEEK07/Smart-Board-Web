@@ -3,7 +3,7 @@ import { Arc, Arrow, Ellipse, Group, Line, Rect, Shape, Text } from 'react-konva
 import type { ShapeElement } from '../../core/model';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
 import { computeAngleGeometry } from './angleGeometry';
-import { buildShapeSpec } from './shapePaths';
+import { buildShapeSpec, hexToRgba, isFillableShape } from './shapePaths';
 
 export interface ShapeNodeProps {
   element: ShapeElement;
@@ -15,6 +15,13 @@ export const ShapeNode = memo(function ShapeNode({
   backgroundColor,
 }: ShapeNodeProps) {
   const color = resolveVisibleStrokeColor(element.color, backgroundColor);
+  const resolvedFill =
+    element.fillColor && isFillableShape(element.shape)
+      ? hexToRgba(
+          resolveVisibleStrokeColor(element.fillColor, backgroundColor),
+          element.fillOpacity ?? 0.35,
+        )
+      : undefined;
   const w = element.width;
   const h = element.height;
   const sw = element.strokeWidth;
@@ -85,6 +92,28 @@ export const ShapeNode = memo(function ShapeNode({
         );
       })() : null}
 
+      {spec?.fillSilhouette && resolvedFill ? (
+        <Shape
+          fill={resolvedFill}
+          listening={false}
+          sceneFunc={(ctx, shape) => {
+            const sil = spec.fillSilhouette;
+            if (!sil) return;
+            ctx.beginPath();
+            ctx.moveTo(sil.start[0], sil.start[1]);
+            for (const seg of sil.segments) {
+              if (seg.kind === 'L') {
+                ctx.lineTo(seg.x, seg.y);
+              } else {
+                ctx.quadraticCurveTo(seg.cx, seg.cy, seg.x, seg.y);
+              }
+            }
+            ctx.closePath();
+            ctx.fillShape(shape);
+          }}
+        />
+      ) : null}
+
       {spec?.roundedRect ? (
         <Rect
           x={spec.roundedRect.x}
@@ -92,6 +121,7 @@ export const ShapeNode = memo(function ShapeNode({
           width={spec.roundedRect.w}
           height={spec.roundedRect.h}
           cornerRadius={spec.roundedRect.r}
+          fill={resolvedFill}
           stroke={color}
           strokeWidth={sw}
           listening={false}
@@ -105,6 +135,7 @@ export const ShapeNode = memo(function ShapeNode({
           y={e.cy}
           radiusX={Math.max(1, e.rx)}
           radiusY={Math.max(1, e.ry)}
+          fill={spec.fillSilhouette || e.dashed ? undefined : resolvedFill}
           stroke={color}
           strokeWidth={sw}
           dash={e.dashed ? dash : undefined}
@@ -117,6 +148,7 @@ export const ShapeNode = memo(function ShapeNode({
           key={`p-${i}`}
           points={p.points}
           closed={p.closed}
+          fill={spec.fillSilhouette || !p.closed ? undefined : resolvedFill}
           stroke={color}
           strokeWidth={p.dashed ? Math.max(3, sw * 0.7) : sw}
           dash={p.dashed ? dash : undefined}

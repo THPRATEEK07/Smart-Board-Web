@@ -1,7 +1,7 @@
 import type { ShapeElement, ShapeKind } from '../../core/model';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
 import { buildAngleArcSvgPath, computeAngleGeometry } from './angleGeometry';
-import { buildShapeSpec } from './shapePaths';
+import { buildShapeSpec, hexToRgba, isFillableShape } from './shapePaths';
 
 function toPairs(flat: readonly number[]): string {
   const out: string[] = [];
@@ -17,6 +17,7 @@ export interface ShapeSvgPreviewProps {
   height: number;
   color: string;
   strokeWidth: number;
+  fill?: string;
   angleElement?: ShapeElement;
 }
 
@@ -26,10 +27,12 @@ export function ShapeSvgPreview({
   height,
   color,
   strokeWidth,
+  fill,
   angleElement,
 }: ShapeSvgPreviewProps) {
   const sw = Math.max(4, strokeWidth);
   const dash = `${sw * 2.1} ${sw * 1.6}`;
+  const shapeFill = fill && isFillableShape(kind) ? fill : 'none';
 
   if (kind === 'angle') {
     const el: ShapeElement = angleElement ?? {
@@ -64,6 +67,10 @@ export function ShapeSvgPreview({
   const spec = buildShapeSpec(kind, width, height);
   return (
     <>
+      {spec.fillSilhouette && shapeFill !== 'none' ? (
+        <path d={spec.fillSilhouette.svgPath} fill={shapeFill} stroke="none" />
+      ) : null}
+
       {spec.roundedRect ? (
         <rect
           x={spec.roundedRect.x}
@@ -71,7 +78,7 @@ export function ShapeSvgPreview({
           width={spec.roundedRect.w}
           height={spec.roundedRect.h}
           rx={spec.roundedRect.r}
-          fill="none"
+          fill={shapeFill}
           stroke={color}
           strokeWidth={sw}
         />
@@ -84,7 +91,7 @@ export function ShapeSvgPreview({
           cy={e.cy}
           rx={e.rx}
           ry={e.ry}
-          fill="none"
+          fill={spec.fillSilhouette || e.dashed ? 'none' : shapeFill}
           stroke={color}
           strokeWidth={sw}
           strokeDasharray={e.dashed ? dash : undefined}
@@ -96,7 +103,7 @@ export function ShapeSvgPreview({
           <polygon
             key={`p-${i}`}
             points={toPairs(p.points)}
-            fill="none"
+            fill={spec.fillSilhouette ? 'none' : shapeFill}
             stroke={color}
             strokeWidth={sw}
             strokeLinejoin="round"
@@ -156,6 +163,13 @@ export function ShapeSvgThumbnail({
   backgroundColor,
 }: ShapeSvgThumbnailProps) {
   const color = resolveVisibleStrokeColor(element.color, backgroundColor);
+  const resolvedFill =
+    element.fillColor && isFillableShape(element.shape)
+      ? hexToRgba(
+          resolveVisibleStrokeColor(element.fillColor, backgroundColor),
+          element.fillOpacity ?? 0.35,
+        )
+      : undefined;
   const transform = `translate(${element.x}, ${element.y}) rotate(${element.rotation}) scale(${element.scaleX}, ${element.scaleY})`;
   return (
     <g transform={transform} opacity={element.opacity}>
@@ -165,6 +179,7 @@ export function ShapeSvgThumbnail({
         height={element.height}
         color={color}
         strokeWidth={Math.max(6, element.strokeWidth)}
+        fill={resolvedFill}
         angleElement={element}
       />
     </g>

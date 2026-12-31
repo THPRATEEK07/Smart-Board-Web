@@ -39,7 +39,8 @@ export const SlideThumbnail = memo(function SlideThumbnail({
   const items = useMemo<ThumbItem[]>(() => {
     const ordered = [
       ...slide.elements.filter((el) => el.type === 'image'),
-      ...slide.elements.filter((el) => el.type !== 'image'),
+      ...slide.elements.filter((el) => el.type === 'shape'),
+      ...slide.elements.filter((el) => el.type === 'stroke'),
     ];
     return ordered.map((element) => {
       switch (element.type) {

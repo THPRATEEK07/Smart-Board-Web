@@ -203,6 +203,7 @@ export function useBoardActions({
         vp,
         toolState.color,
         toolState.strokeWidth,
+        { color: toolState.shapeFillColor, opacity: toolState.shapeFillOpacity },
       );
       commitSlideElementsChange(activeSlideId, (draft) => {
         draft.push(shape);
@@ -264,11 +265,38 @@ export function useBoardActions({
     [activeSlideId, readOnly],
   );
 
+  const handleUpdateShapesFill = useCallback(
+    (
+      elementIds: readonly string[],
+      fillColor: string | null,
+      fillOpacity: number,
+    ) => {
+      if (readOnly || elementIds.length === 0) return;
+      const idSet = new Set(elementIds);
+      const clampedOpacity = Math.min(1, Math.max(0.05, fillOpacity));
+      commitSlideElementsChange(activeSlideId, (draft) => {
+        for (const el of draft) {
+          if (el.type === 'shape' && idSet.has(el.id)) {
+            if (fillColor) {
+              el.fillColor = fillColor;
+              el.fillOpacity = clampedOpacity;
+            } else {
+              delete el.fillColor;
+              delete el.fillOpacity;
+            }
+          }
+        }
+      });
+    },
+    [activeSlideId, readOnly],
+  );
+
   return {
     currentIndex,
     totalPages: slideIds.length,
     navigateByDelta,
     handleAddShape,
+    handleUpdateShapesFill,
     handleAddImageFile,
     handleApplyImageCrop,
     handleDeleteSlide,

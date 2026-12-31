@@ -206,10 +206,11 @@ export function useSelectionController({
         }
       }
 
-      // 4. Tap directly on an element (strokes & shapes on top, images underneath)
+      // 4. Tap directly on an element (strokes on top, shapes middle, images underneath)
       const hitOrder = [
         ...slide.elements.filter((el) => el.type === 'image'),
-        ...slide.elements.filter((el) => el.type !== 'image'),
+        ...slide.elements.filter((el) => el.type === 'shape'),
+        ...slide.elements.filter((el) => el.type === 'stroke'),
       ];
       for (let i = hitOrder.length - 1; i >= 0; i -= 1) {
         const el = hitOrder[i];

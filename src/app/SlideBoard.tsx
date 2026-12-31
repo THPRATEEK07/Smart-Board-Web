@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { BoardStage } from '../core/canvas/BoardStage';
 import { StrokeShape } from '../core/canvas/StrokeShape';
 import { assertNever, type Slide } from '../core/model';
-import { useViewportStore } from '../core/store';
+import { DEFAULT_SHAPE_FILL_OPACITY, useViewportStore } from '../core/store';
 import { ImageCropModal } from '../features/images/ImageCropModal';
 import { ImageNode } from '../features/images/ImageNode';
 import { getSelectionBounds } from '../features/selection/selectionGeometry';
 import { SelectionMenu } from '../features/selection/SelectionMenu';
 import { SelectionOverlay } from '../features/selection/SelectionOverlay';
 import { ShapeNode } from '../features/shapes/ShapeNode';
+import { isFillableShape } from '../features/shapes/shapePaths';
 import type { useBoardActions } from './useBoardActions';
 
 export interface SlideBoardProps {
@@ -52,10 +53,18 @@ export function SlideBoard({
         ) ?? null)
       : null;
 
-  // Render images behind strokes & shapes so teachers can always write over images.
+  const selectedFillableShapes = selectedElements.filter(
+    (el): el is Extract<typeof el, { type: 'shape' }> =>
+      el.type === 'shape' && isFillableShape(el.shape),
+  );
+  const firstFillable = selectedFillableShapes[0] ?? null;
+
+  // Render images behind shapes, and shapes behind strokes so writing always
+  // stays visible on top of images and filled shapes.
   const orderedElements = [
     ...slide.elements.filter((el) => el.type === 'image'),
-    ...slide.elements.filter((el) => el.type !== 'image'),
+    ...slide.elements.filter((el) => el.type === 'shape'),
+    ...slide.elements.filter((el) => el.type === 'stroke'),
   ];
 
   return (
@@ -119,6 +128,26 @@ export function SlideBoard({
           onCrop={
             selectedImage && !readOnly
               ? () => setCroppingImageId(selectedImage.id)
+              : undefined
+          }
+          fillProps={
+            firstFillable && !readOnly
+              ? {
+                  fillColor: firstFillable.fillColor ?? null,
+                  fillOpacity: firstFillable.fillOpacity ?? DEFAULT_SHAPE_FILL_OPACITY,
+                  onChangeColor: (color) =>
+                    actions.handleUpdateShapesFill(
+                      selectedFillableShapes.map((s) => s.id),
+                      color,
+                      firstFillable.fillOpacity ?? DEFAULT_SHAPE_FILL_OPACITY,
+                    ),
+                  onChangeOpacity: (opacity) =>
+                    actions.handleUpdateShapesFill(
+                      selectedFillableShapes.map((s) => s.id),
+                      firstFillable.fillColor ?? null,
+                      opacity,
+                    ),
+                }
               : undefined
           }
         />

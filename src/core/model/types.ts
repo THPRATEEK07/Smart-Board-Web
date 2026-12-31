@@ -83,6 +83,10 @@ export interface ShapeElement extends BaseElement {
   height: number;
   color: string;
   strokeWidth: number;
+  /** Optional fill hex colour for closed 2D/3D shapes. Undefined means "No fill". */
+  fillColor?: string;
+  /** Optional fill opacity [0..1] for closed 2D/3D shapes. */
+  fillOpacity?: number;
   /** Angle sweep in degrees [0..360] (used by `angle`). */
   angleDeg?: number;
   /** Direction of Arm 1 in math CCW degrees [0..360). Defaults to 0. */

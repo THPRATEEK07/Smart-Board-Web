@@ -14,6 +14,15 @@ export interface EllipseSpec {
   dashed?: boolean;
 }
 
+export interface FillCurveSpec {
+  svgPath: string;
+  start: [number, number];
+  segments: Array<
+    | { kind: 'L'; x: number; y: number }
+    | { kind: 'Q'; cx: number; cy: number; x: number; y: number }
+  >;
+}
+
 export interface ShapeGeometrySpec {
   polylines: PolySpec[];
   ellipses: EllipseSpec[];
@@ -24,6 +33,35 @@ export interface ShapeGeometrySpec {
   }>;
   labels: Array<{ x: number; y: number; text: string; size?: number }>;
   roundedRect?: { x: number; y: number; w: number; h: number; r: number };
+  /** Closed outer silhouette for filling 3D shapes without overlapping alpha. */
+  fillSilhouette?: FillCurveSpec;
+}
+
+const NON_FILLABLE_SHAPES = new Set<ShapeKind>([
+  'line',
+  'dashed-line',
+  'arrow',
+  'double-arrow',
+  'curve',
+  'angle',
+  'number-line',
+  'axes',
+  'quadrant-axes',
+]);
+
+/** Returns true for closed 2D and 3D shapes that accept a fill colour. */
+export function isFillableShape(kind: ShapeKind): boolean {
+  return !NON_FILLABLE_SHAPES.has(kind);
+}
+
+/** Converts a 6-digit hex colour and [0..1] opacity into an rgba() CSS string. */
+export function hexToRgba(hex: string, opacity: number): string {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16) || 0;
+  const g = parseInt(clean.slice(2, 4), 16) || 0;
+  const b = parseInt(clean.slice(4, 6), 16) || 0;
+  const a = Math.min(1, Math.max(0, opacity));
+  return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
 
 function regularPoly(w: number, h: number, sides: number, startAngle = -Math.PI / 2): number[] {
@@ -130,6 +168,17 @@ export function buildShapeSpec(kind: ShapeKind, w: number, h: number): ShapeGeom
       const dy = h * 0.24;
       const fw = w - dx;
       const fh = h - dy;
+      s.fillSilhouette = {
+        svgPath: `M 0 ${dy} L ${dx} 0 L ${w} 0 L ${w} ${fh} L ${fw} ${h} L 0 ${h} Z`,
+        start: [0, dy],
+        segments: [
+          { kind: 'L', x: dx, y: 0 },
+          { kind: 'L', x: w, y: 0 },
+          { kind: 'L', x: w, y: fh },
+          { kind: 'L', x: fw, y: h },
+          { kind: 'L', x: 0, y: h },
+        ],
+      };
       s.polylines.push({ points: [0, dy, fw, dy, fw, h, 0, h], closed: true });
       s.polylines.push({ points: [0, dy, dx, 0, w, 0, fw, dy], closed: false });
       s.polylines.push({ points: [w, 0, w, fh, fw, h], closed: false });
@@ -140,6 +189,15 @@ export function buildShapeSpec(kind: ShapeKind, w: number, h: number): ShapeGeom
     }
     case 'cylinder': {
       const ry = h * 0.16;
+      s.fillSilhouette = {
+        svgPath: `M 0 ${ry} Q ${w / 2} ${-ry} ${w} ${ry} L ${w} ${h - ry} Q ${w / 2} ${h + ry} 0 ${h - ry} Z`,
+        start: [0, ry],
+        segments: [
+          { kind: 'Q', cx: w / 2, cy: -ry, x: w, y: ry },
+          { kind: 'L', x: w, y: h - ry },
+          { kind: 'Q', cx: w / 2, cy: h + ry, x: 0, y: h - ry },
+        ],
+      };
       s.ellipses.push({ cx: w / 2, cy: ry, rx: w / 2, ry });
       s.polylines.push({ points: [0, ry, 0, h - ry], closed: false });
       s.polylines.push({ points: [w, ry, w, h - ry], closed: false });
@@ -149,6 +207,14 @@ export function buildShapeSpec(kind: ShapeKind, w: number, h: number): ShapeGeom
     }
     case 'cone': {
       const ry = h * 0.16;
+      s.fillSilhouette = {
+        svgPath: `M ${w / 2} 0 L ${w} ${h - ry} Q ${w / 2} ${h + ry} 0 ${h - ry} Z`,
+        start: [w / 2, 0],
+        segments: [
+          { kind: 'L', x: w, y: h - ry },
+          { kind: 'Q', cx: w / 2, cy: h + ry, x: 0, y: h - ry },
+        ],
+      };
       s.polylines.push({ points: [0, h - ry, w / 2, 0, w, h - ry], closed: false });
       s.curves.push({ points: [0, h - ry, w / 2, h + ry, w, h - ry] });
       s.curves.push({ points: [0, h - ry, w / 2, h - ry * 3, w, h - ry], dashed: true });
@@ -165,6 +231,15 @@ export function buildShapeSpec(kind: ShapeKind, w: number, h: number): ShapeGeom
       const bm = { x: w * 0.68, y: h };
       const br = { x: w, y: h * 0.74 };
       const back = { x: w * 0.32, y: h * 0.64 };
+      s.fillSilhouette = {
+        svgPath: `M ${apex.x} ${apex.y} L ${br.x} ${br.y} L ${bm.x} ${bm.y} L ${bl.x} ${bl.y} Z`,
+        start: [apex.x, apex.y],
+        segments: [
+          { kind: 'L', x: br.x, y: br.y },
+          { kind: 'L', x: bm.x, y: bm.y },
+          { kind: 'L', x: bl.x, y: bl.y },
+        ],
+      };
       s.polylines.push({ points: [apex.x, apex.y, bl.x, bl.y, bm.x, bm.y, br.x, br.y, apex.x, apex.y], closed: false });
       s.polylines.push({ points: [apex.x, apex.y, bm.x, bm.y], closed: false });
       s.polylines.push({ points: [apex.x, apex.y, back.x, back.y], closed: false, dashed: true });

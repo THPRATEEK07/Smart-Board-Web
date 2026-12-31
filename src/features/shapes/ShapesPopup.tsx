@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ShapeKind } from '../../core/model';
+import { useToolStore } from '../../core/store';
 import { cn } from '../../shared/utils/cn';
 import {
   SHAPE_CATALOG,
   SHAPE_CATEGORIES,
   type ShapeCategory,
 } from './shapeDefaults';
+import { ShapeFillPicker } from './ShapeFillPicker';
+import { hexToRgba } from './shapePaths';
 import { ShapeSvgPreview } from './ShapeSvgThumbnail';
 
 export interface ShapesPopupProps {
@@ -16,6 +19,10 @@ export interface ShapesPopupProps {
 export function ShapesPopup({ onPickShape, onClose }: ShapesPopupProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [category, setCategory] = useState<ShapeCategory>('2d');
+  const fillColor = useToolStore((state) => state.shapeFillColor);
+  const fillOpacity = useToolStore((state) => state.shapeFillOpacity);
+  const setFillColor = useToolStore((state) => state.setShapeFillColor);
+  const setFillOpacity = useToolStore((state) => state.setShapeFillOpacity);
 
   useEffect(() => {
     const handleOutside = (event: PointerEvent) => {
@@ -41,6 +48,8 @@ export function ShapesPopup({ onPickShape, onClose }: ShapesPopupProps) {
   }, [onClose]);
 
   const items = SHAPE_CATALOG.filter((item) => item.category === category);
+  const supportsFill = category === '2d' || category === '3d';
+  const previewFill = fillColor ? hexToRgba(fillColor, fillOpacity) : undefined;
 
   return (
     <div
@@ -109,6 +118,7 @@ export function ShapesPopup({ onPickShape, onClose }: ShapesPopupProps) {
                   height={item.defaultHeight}
                   color="currentColor"
                   strokeWidth={14}
+                  fill={supportsFill ? previewFill : undefined}
                 />
               </svg>
               <span className="text-center">{item.label}</span>
@@ -116,6 +126,17 @@ export function ShapesPopup({ onPickShape, onClose }: ShapesPopupProps) {
           );
         })}
       </div>
+
+      {supportsFill ? (
+        <div className="mt-2.5">
+          <ShapeFillPicker
+            fillColor={fillColor}
+            fillOpacity={fillOpacity}
+            onChangeColor={setFillColor}
+            onChangeOpacity={setFillOpacity}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

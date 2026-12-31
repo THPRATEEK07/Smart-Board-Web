@@ -5,6 +5,7 @@ import {
 } from '../../core/canvas/coordinates';
 import type { ShapeElement, ShapeKind, Slide } from '../../core/model';
 import { createId } from '../../shared/utils/id';
+import { isFillableShape } from './shapePaths';
 
 export type ShapeCategory = 'lines' | '2d' | '3d' | 'maths';
 
@@ -78,6 +79,7 @@ export function createCenteredShape(
   viewport: ViewportState & { containerWidth: number; containerHeight: number },
   color: string,
   strokeWidth: number,
+  fill?: { color: string | null; opacity: number },
 ): ShapeElement {
   const entry = getShapeCatalogEntry(kind);
   const centerScreen: Point2D =
@@ -114,6 +116,9 @@ export function createCenteredShape(
     height: entry.defaultHeight,
     color,
     strokeWidth: Math.max(4, strokeWidth),
+    ...(fill?.color && isFillableShape(kind)
+      ? { fillColor: fill.color, fillOpacity: Math.min(1, Math.max(0.05, fill.opacity)) }
+      : {}),
     ...(entry.angleDeg !== undefined
       ? { angleDeg: entry.angleDeg, arm1AngleDeg: 0, arm2AngleDeg: entry.angleDeg }
       : {}),

@@ -1,19 +1,30 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Ensure local preview server probes bypass any HTTP proxy in the shell environment.
+const localNoProxy = '127.0.0.1,localhost';
+process.env.NO_PROXY = process.env.NO_PROXY
+  ? `${process.env.NO_PROXY},${localNoProxy}`
+  : localNoProxy;
+process.env.no_proxy = process.env.no_proxy
+  ? `${process.env.no_proxy},${localNoProxy}`
+  : localNoProxy;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: 'html',
+  reporter: 'list',
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: 'http://127.0.0.1:4173',
     trace: 'on-first-retry',
   },
   webServer: {
-    command: 'npm run preview -- --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: !process.env.CI,
+    command: 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
+    url: 'http://127.0.0.1:4173',
+    reuseExistingServer: false,
+    stdout: 'pipe',
+    stderr: 'pipe',
   },
   projects: [
     {

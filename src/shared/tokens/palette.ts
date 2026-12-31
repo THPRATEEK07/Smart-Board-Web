@@ -32,9 +32,9 @@ export const INK_SWATCHES: readonly InkSwatch[] = [
 ] as const;
 
 export const THICKNESS_PRESETS: readonly ThicknessPreset[] = [
-  { id: 'thin', label: 'Thin', width: 4 },
-  { id: 'medium', label: 'Medium', width: 8 },
-  { id: 'thick', label: 'Thick', width: 16 },
+  { id: 'thin', label: 'Thin', width: 6 },
+  { id: 'medium', label: 'Medium', width: 12 },
+  { id: 'thick', label: 'Thick', width: 24 },
 ] as const;
 
 export const BOARD_BACKGROUNDS: readonly BoardBackgroundPreset[] = [
@@ -44,5 +44,5 @@ export const BOARD_BACKGROUNDS: readonly BoardBackgroundPreset[] = [
 ] as const;
 
 export const DEFAULT_INK_COLOR = '#1B2028';
-export const DEFAULT_STROKE_WIDTH = 8;
+export const DEFAULT_STROKE_WIDTH = 12;
 export const DEFAULT_BACKGROUND_COLOR = '#FFFFFF';

@@ -1,0 +1,16 @@
+import { expect, test } from '@playwright/test';
+
+test('renders the right layout mode with no console errors', async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+
+  await page.goto('/');
+  await expect(page.getByLabel('Board name')).toHaveValue('Untitled lesson');
+
+  const root = page.locator('[data-layout]');
+  await expect(root).toHaveAttribute('data-layout', testInfo.project.name);
+  expect(errors).toEqual([]);
+});

@@ -100,6 +100,7 @@ export function BoardStage({
     const updateSize = (width: number, height: number) => {
       if (width <= 0 || height <= 0) return;
       setSize({ width, height });
+      useViewportStore.getState().setContainerSize(width, height);
       if (!hasFittedRef.current) {
         hasFittedRef.current = true;
         fitToContainer(width, height, slide.width, slide.height);

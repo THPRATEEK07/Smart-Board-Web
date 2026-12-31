@@ -7,7 +7,10 @@ import {
 } from '../canvas/coordinates';
 
 export interface ViewportStoreState extends ViewportState {
+  containerWidth: number;
+  containerHeight: number;
   setViewport: (viewport: ViewportState) => void;
+  setContainerSize: (width: number, height: number) => void;
   panBy: (dx: number, dy: number) => void;
   zoomAtPoint: (nextScale: number, anchor: Point2D) => void;
   fitToContainer: (
@@ -27,6 +30,8 @@ const DEFAULT_VIEWPORT: ViewportState = {
 
 export const useViewportStore = create<ViewportStoreState>((set) => ({
   ...DEFAULT_VIEWPORT,
+  containerWidth: 0,
+  containerHeight: 0,
 
   setViewport: (viewport) =>
     set({
@@ -34,6 +39,9 @@ export const useViewportStore = create<ViewportStoreState>((set) => ({
       offsetX: viewport.offsetX,
       offsetY: viewport.offsetY,
     }),
+
+  setContainerSize: (containerWidth, containerHeight) =>
+    set({ containerWidth, containerHeight }),
 
   panBy: (dx, dy) =>
     set((state) => ({

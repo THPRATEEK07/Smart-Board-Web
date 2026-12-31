@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { BoardElement } from '../../core/model';
+import { assertNever, type BoardElement } from '../../core/model';
 import { createId } from '../../shared/utils/id';
 
 export interface ClipboardState {
@@ -9,10 +9,17 @@ export interface ClipboardState {
 }
 
 function deepCloneElement(el: BoardElement): BoardElement {
-  return {
-    ...el,
-    points: el.points.map((pt) => ({ ...pt })),
-  };
+  switch (el.type) {
+    case 'stroke':
+      return {
+        ...el,
+        points: el.points.map((pt) => ({ ...pt })),
+      };
+    case 'shape':
+      return { ...el };
+    default:
+      return assertNever(el);
+  }
 }
 
 export const PASTE_OFFSET = 32;

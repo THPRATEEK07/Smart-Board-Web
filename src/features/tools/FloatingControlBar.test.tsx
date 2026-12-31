@@ -65,6 +65,7 @@ describe('FloatingControlBar', () => {
         onOpenPages={vi.fn()}
         onPrevPage={vi.fn()}
         onNextPage={vi.fn()}
+        onAddShape={vi.fn()}
         onOpenMore={onOpenMore}
       />,
     );

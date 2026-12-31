@@ -5,13 +5,15 @@ import {
   commitSlideElementsChange,
   recordElementsSnapshotEntry,
 } from '../core/history/historyStore';
-import type { BoardElement, Stroke } from '../core/model';
+import type { BoardElement, ShapeKind, Stroke } from '../core/model';
 import {
   useDocumentStore,
   useToolStore,
+  useViewportStore,
   type DeletedSlideInfo,
 } from '../core/store';
 import { useSelectionController } from '../features/selection/useSelectionController';
+import { createCenteredShape } from '../features/shapes/shapeDefaults';
 import {
   getContrastRatio,
   getReadableDefaultInk,
@@ -44,7 +46,13 @@ export function useBoardActions({
   // Clear selection when switching pages or switching away from Select tool.
   useEffect(() => {
     clearSelection();
-  }, [activeSlideId, activeTool, clearSelection]);
+  }, [activeSlideId, clearSelection]);
+
+  useEffect(() => {
+    if (activeTool !== 'select') {
+      clearSelection();
+    }
+  }, [activeTool, clearSelection]);
 
   // Batch multiple erased strokes in a single drag into one undo step.
   const eraseSnapshotRef = useRef<{ slideId: string; before: BoardElement[] } | null>(
@@ -177,10 +185,34 @@ export function useBoardActions({
     [drawing, selection],
   );
 
+  const handleAddShape = useCallback(
+    (kind: ShapeKind) => {
+      if (readOnly) return;
+      const slide = useDocumentStore.getState().slidesById[activeSlideId];
+      if (!slide) return;
+      const vp = useViewportStore.getState();
+      const toolState = useToolStore.getState();
+      const shape = createCenteredShape(
+        kind,
+        slide,
+        vp,
+        toolState.color,
+        toolState.strokeWidth,
+      );
+      commitSlideElementsChange(activeSlideId, (draft) => {
+        draft.push(shape);
+      });
+      toolState.setActiveTool('select');
+      selection.selectOnly(shape.id);
+    },
+    [activeSlideId, readOnly, selection],
+  );
+
   return {
     currentIndex,
     totalPages: slideIds.length,
     navigateByDelta,
+    handleAddShape,
     handleDeleteSlide,
     liveLayerRef: drawing.liveLayerRef,
     onStagePointerDown,

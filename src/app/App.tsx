@@ -170,6 +170,7 @@ export function App() {
         onNextPage={() => actions.navigateByDelta(1)}
         onOpenMore={() => setOptionsSheetOpen(true)}
         onPaste={actions.selection.pasteClipboard}
+        onAddShape={actions.handleAddShape}
         onExitPresent={handleExitPresentation}
       />
 

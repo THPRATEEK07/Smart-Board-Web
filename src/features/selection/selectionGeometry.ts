@@ -68,8 +68,36 @@ export function getElementBounds(element: BoardElement): RectBox {
         height: Math.max(12, maxY - minY + pad * 2),
       };
     }
+    case 'shape': {
+      const pad =
+        Math.max(element.strokeWidth / 2, 6) *
+        Math.max(Math.abs(element.scaleX), Math.abs(element.scaleY));
+      const corners = [
+        { x: 0, y: 0 },
+        { x: element.width, y: 0 },
+        { x: element.width, y: element.height },
+        { x: 0, y: element.height },
+      ];
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const c of corners) {
+        const w = transformLocalToWorld(c, element);
+        minX = Math.min(minX, w.x);
+        minY = Math.min(minY, w.y);
+        maxX = Math.max(maxX, w.x);
+        maxY = Math.max(maxY, w.y);
+      }
+      return {
+        x: minX - pad,
+        y: minY - pad,
+        width: Math.max(12, maxX - minX + pad * 2),
+        height: Math.max(12, maxY - minY + pad * 2),
+      };
+    }
     default:
-      return assertNever(element.type);
+      return assertNever(element);
   }
 }
 
@@ -106,8 +134,22 @@ export function hitTestElement(
         extraRadius / Math.max(0.25, Math.min(Math.abs(element.scaleX), Math.abs(element.scaleY)));
       return doesStrokeHitPoint(element, localPoint, localExtra);
     }
+    case 'shape': {
+      const localPoint = transformWorldToLocal(worldPoint, element);
+      const pad = Math.max(
+        10,
+        extraRadius /
+          Math.max(0.25, Math.min(Math.abs(element.scaleX), Math.abs(element.scaleY))),
+      );
+      return (
+        localPoint.x >= -pad &&
+        localPoint.x <= element.width + pad &&
+        localPoint.y >= -pad &&
+        localPoint.y <= element.height + pad
+      );
+    }
     default:
-      return assertNever(element.type);
+      return assertNever(element);
   }
 }
 
@@ -158,8 +200,24 @@ export function doesElementIntersectLasso(
       return element.points.some((pt) =>
         isPointInPolygon(transformLocalToWorld(pt, element), polygon),
       );
+    case 'shape':
+      return (
+        isPointInPolygon(transformLocalToWorld({ x: 0, y: 0 }, element), polygon) ||
+        isPointInPolygon(
+          transformLocalToWorld({ x: element.width, y: 0 }, element),
+          polygon,
+        ) ||
+        isPointInPolygon(
+          transformLocalToWorld({ x: element.width, y: element.height }, element),
+          polygon,
+        ) ||
+        isPointInPolygon(
+          transformLocalToWorld({ x: 0, y: element.height }, element),
+          polygon,
+        )
+      );
     default:
-      return assertNever(element.type);
+      return assertNever(element);
   }
 }
 

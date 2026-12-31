@@ -29,11 +29,34 @@ export const strokeSchema = baseElementSchema.extend({
   points: z.array(strokePointSchema).min(1),
 });
 
+export const shapeKindSchema = z.enum([
+  'line',
+  'arrow',
+  'rectangle',
+  'circle',
+  'triangle',
+  'polygon',
+  'angle',
+  'axes',
+]);
+
+export const shapeSchema = baseElementSchema.extend({
+  type: z.literal('shape'),
+  shape: shapeKindSchema,
+  width: z.number().finite().positive().max(10000),
+  height: z.number().finite().positive().max(10000),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
+  strokeWidth: z.number().finite().positive().max(200),
+  angleDeg: z.number().finite().min(1).max(179).optional(),
+});
+
 /**
  * Discriminated union schema matching BoardElement.
- * Note: Zod v4 requires at least one branch; expand when new element types land.
  */
-export const boardElementSchema = z.discriminatedUnion('type', [strokeSchema]);
+export const boardElementSchema = z.discriminatedUnion('type', [
+  strokeSchema,
+  shapeSchema,
+]);
 
 export const backgroundSchema = z.object({
   type: z.literal('solid'),

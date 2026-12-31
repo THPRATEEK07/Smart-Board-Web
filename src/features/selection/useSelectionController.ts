@@ -349,6 +349,7 @@ export function useSelectionController({
     pasteClipboard,
     duplicateSelected,
     deleteSelected,
+    selectOnly,
     clearSelection,
   };
 }

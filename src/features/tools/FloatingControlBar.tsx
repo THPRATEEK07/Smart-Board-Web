@@ -11,6 +11,7 @@ import {
   Pen,
   Plus,
   Redo2,
+  Shapes,
   Undo2,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -19,6 +20,7 @@ import {
   undoCurrentSlide,
   useHistoryStore,
 } from '../../core/history/historyStore';
+import type { ShapeKind } from '../../core/model';
 import { useDocumentStore, useToolStore } from '../../core/store';
 import {
   getContrastRatio,
@@ -27,6 +29,7 @@ import {
 } from '../../shared/tokens/contrast';
 import { ToolButton } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
+import { ShapesPopup } from '../shapes/ShapesPopup';
 import { PagerCapsule } from './PagerCapsule';
 import { ToolOptionsPopup, type ToolPopupKind } from './ToolOptionsPopup';
 
@@ -46,6 +49,7 @@ export interface FloatingControlBarProps {
   onNextPage: () => void;
   onOpenMore?: () => void;
   onPaste?: () => void;
+  onAddShape?: (kind: ShapeKind) => void;
   onExitPresent?: () => void;
 }
 
@@ -63,6 +67,7 @@ export function FloatingControlBar({
   onNextPage,
   onOpenMore,
   onPaste,
+  onAddShape,
   onExitPresent,
 }: FloatingControlBarProps) {
   const activeTool = useToolStore((state) => state.activeTool);
@@ -78,14 +83,21 @@ export function FloatingControlBar({
   const [dock, setDock] = useState<BarDockPosition>('center');
   const [hidden, setHidden] = useState(false);
   const [popupKind, setPopupKind] = useState<ToolPopupKind | null>(null);
+  const [shapesOpen, setShapesOpen] = useState(false);
 
   const handleToolClick = (tool: 'pen' | 'eraser' | 'select') => {
+    setShapesOpen(false);
     if (activeTool === tool) {
       setPopupKind((curr) => (curr === tool ? null : tool));
     } else {
       setActiveTool(tool);
       setPopupKind(tool);
     }
+  };
+
+  const toggleShapes = () => {
+    setPopupKind(null);
+    setShapesOpen((open) => !open);
   };
 
   const handleAddPage = () => {
@@ -124,6 +136,15 @@ export function FloatingControlBar({
           className="pointer-events-none fixed inset-x-0 bottom-0 flex flex-col items-center gap-2 pb-[env(safe-area-inset-bottom)]"
           style={{ zIndex: 'var(--sb-z-toolbar)' }}
         >
+          {shapesOpen && onAddShape ? (
+            <div className="pointer-events-auto">
+              <ShapesPopup
+                onPickShape={onAddShape}
+                onClose={() => setShapesOpen(false)}
+              />
+            </div>
+          ) : null}
+
           {popupKind ? (
             <div className="pointer-events-auto">
               <ToolOptionsPopup
@@ -164,20 +185,31 @@ export function FloatingControlBar({
               disabled={readOnly}
               onClick={() => handleToolClick('select')}
             />
-            <ToolButton
-              icon={<Hand className="h-5 w-5" />}
-              label="Hand"
-              active={activeTool === 'hand'}
-              onClick={() => {
-                setActiveTool('hand');
-                setPopupKind(null);
-              }}
-            />
+            {onAddShape ? (
+              <ToolButton
+                icon={<Shapes className="h-5 w-5" />}
+                label="Shapes"
+                active={shapesOpen}
+                disabled={readOnly}
+                onClick={toggleShapes}
+              />
+            ) : (
+              <ToolButton
+                icon={<Hand className="h-5 w-5" />}
+                label="Hand"
+                active={activeTool === 'hand'}
+                onClick={() => {
+                  setActiveTool('hand');
+                  setPopupKind(null);
+                }}
+              />
+            )}
             <ToolButton
               icon={<MoreHorizontal className="h-5 w-5" />}
               label="More"
               onClick={() => {
                 setPopupKind(null);
+                setShapesOpen(false);
                 onOpenMore?.();
               }}
             />
@@ -215,6 +247,15 @@ export function FloatingControlBar({
         )}
         style={{ zIndex: 'var(--sb-z-toolbar)' }}
       >
+        {!hidden && shapesOpen && onAddShape ? (
+          <div className="pointer-events-auto">
+            <ShapesPopup
+              onPickShape={onAddShape}
+              onClose={() => setShapesOpen(false)}
+            />
+          </div>
+        ) : null}
+
         {!hidden && popupKind ? (
           <div className="pointer-events-auto">
             <ToolOptionsPopup
@@ -282,6 +323,15 @@ export function FloatingControlBar({
               disabled={readOnly}
               onClick={() => handleToolClick('select')}
             />
+            {onAddShape ? (
+              <ToolButton
+                icon={<Shapes className="h-5 w-5" />}
+                label="Shapes"
+                active={shapesOpen}
+                disabled={readOnly}
+                onClick={toggleShapes}
+              />
+            ) : null}
             <ToolButton
               icon={<Plus className="h-5 w-5" />}
               label="Add page"

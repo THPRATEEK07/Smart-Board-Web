@@ -5,6 +5,7 @@ import { useViewportStore } from '../core/store';
 import { getSelectionBounds } from '../features/selection/selectionGeometry';
 import { SelectionMenu } from '../features/selection/SelectionMenu';
 import { SelectionOverlay } from '../features/selection/SelectionOverlay';
+import { ShapeNode } from '../features/shapes/ShapeNode';
 import type { useBoardActions } from './useBoardActions';
 
 export interface SlideBoardProps {
@@ -65,8 +66,16 @@ export function SlideBoard({
                   backgroundColor={slide.background.color}
                 />
               );
+            case 'shape':
+              return (
+                <ShapeNode
+                  key={element.id}
+                  element={element}
+                  backgroundColor={slide.background.color}
+                />
+              );
             default:
-              return assertNever(element.type);
+              return assertNever(element);
           }
         })}
       />

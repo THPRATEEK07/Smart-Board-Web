@@ -21,6 +21,16 @@ export interface StrokePoint {
 
 export type StrokeTool = 'pen';
 
+export type ShapeKind =
+  | 'line'
+  | 'arrow'
+  | 'rectangle'
+  | 'circle'
+  | 'triangle'
+  | 'polygon'
+  | 'angle'
+  | 'axes';
+
 export interface BaseElement {
   id: string;
   x: number;
@@ -40,12 +50,22 @@ export interface Stroke extends BaseElement {
   points: StrokePoint[];
 }
 
+export interface ShapeElement extends BaseElement {
+  type: 'shape';
+  shape: ShapeKind;
+  width: number;
+  height: number;
+  color: string;
+  strokeWidth: number;
+  angleDeg?: number;
+}
+
 /**
  * Discriminated union of board elements.
- * Additional types (Shape, TextBox, Graph, Equation, Group) are added in their
- * respective phases, with schema migrations when needed.
+ * Additional types (BoardImage in P2.D, TextBox in P2.E, Graph/Equation in P6)
+ * are added in their phases with migrations when needed.
  */
-export type BoardElement = Stroke;
+export type BoardElement = Stroke | ShapeElement;
 
 export interface Background {
   type: 'solid';

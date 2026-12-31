@@ -59,23 +59,37 @@ export type LoadLatestResult =
   | { status: 'ok'; document: ProjectDocument }
   | { status: 'corrupted'; message: string; rawData: unknown };
 
-/**
- * Loads the most recently updated project and validates it with Zod.
- * Never deletes or overwrites invalid saved data.
- */
-export async function loadLatestProjectDocument(): Promise<LoadLatestResult> {
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  pageCount: number;
+  updatedAt: number;
+}
+
+export async function listAllProjectSummaries(): Promise<ProjectSummary[]> {
   const db = await getDatabase();
   const projects = await db.getAllFromIndex('projects', 'by-updated');
-  const latest = projects[projects.length - 1];
-  if (!latest) {
-    return { status: 'empty' };
-  }
+  return projects
+    .slice()
+    .reverse()
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      pageCount: p.slideIds.length,
+      updatedAt: p.updatedAt,
+    }));
+}
+
+export async function loadProjectDocumentById(projectId: string): Promise<LoadLatestResult> {
+  const db = await getDatabase();
+  const project = await db.get('projects', projectId);
+  if (!project) return { status: 'empty' };
 
   const rawSlides = await Promise.all(
-    latest.slideIds.map((slideId) => db.get('slides', slideId)),
+    project.slideIds.map((slideId) => db.get('slides', slideId)),
   );
   const candidate = {
-    project: latest,
+    project,
     slides: rawSlides.filter((slide): slide is Slide => slide !== undefined),
   };
 
@@ -88,6 +102,33 @@ export async function loadLatestProjectDocument(): Promise<LoadLatestResult> {
     };
   }
   return { status: 'ok', document: parsed.data };
+}
+
+export async function deleteProjectById(projectId: string): Promise<void> {
+  const db = await getDatabase();
+  const tx = db.transaction(['projects', 'slides'], 'readwrite');
+  const project = await tx.objectStore('projects').get(projectId);
+  if (project) {
+    await tx.objectStore('projects').delete(projectId);
+    for (const slideId of project.slideIds) {
+      await tx.objectStore('slides').delete(slideId);
+    }
+  }
+  await tx.done;
+}
+
+/**
+ * Loads the most recently updated project and validates it with Zod.
+ * Never deletes or overwrites invalid saved data.
+ */
+export async function loadLatestProjectDocument(): Promise<LoadLatestResult> {
+  const db = await getDatabase();
+  const projects = await db.getAllFromIndex('projects', 'by-updated');
+  const latest = projects[projects.length - 1];
+  if (!latest) {
+    return { status: 'empty' };
+  }
+  return loadProjectDocumentById(latest.id);
 }
 
 /**

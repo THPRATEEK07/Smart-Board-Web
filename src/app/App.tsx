@@ -1,17 +1,19 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { redoCurrentSlide, undoCurrentSlide } from '../core/history/historyStore';
 import { readBackupFile } from '../core/persistence/backup';
 import { useAutosave } from '../core/persistence/useAutosave';
 import { useDocumentStore, useToolStore, type DeletedSlideInfo } from '../core/store';
 import { useImageDropAndPaste } from '../features/images/useImageDropAndPaste';
+import { importPdfToSlides, type PdfImportProgress } from '../features/pdf/pdfImporter';
 import { usePresentationKeys } from '../features/present/usePresentationKeys';
 import { usePresentationMode } from '../features/present/usePresentationMode';
+import { ProjectsDialog } from '../features/projects/ProjectsDialog';
 import { PagesSidebar } from '../features/slides/PagesSidebar';
 import { FloatingControlBar } from '../features/tools/FloatingControlBar';
 import { PropertiesPanel } from '../features/tools/PropertiesPanel';
 import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
 import { useLayoutMode } from '../shared/hooks/useLayoutMode';
-import { Sheet, type ToastTone } from '../shared/ui';
+import { Button, Dialog, Sheet, type ToastTone } from '../shared/ui';
 import { cn } from '../shared/utils/cn';
 import { AppNotifications } from './AppNotifications';
 import { SlideBoard } from './SlideBoard';
@@ -28,7 +30,9 @@ export function App() {
   const layout = useLayoutMode();
   const isPhone = layout === 'phone';
   const activeSlideId = useDocumentStore((state) => state.activeSlideId);
+  const projectId = useDocumentStore((state) => state.project.id);
   const activeSlide = useDocumentStore((state) => state.slidesById[activeSlideId]);
+  const insertSlides = useDocumentStore((state) => state.insertSlides);
   const restoreDeletedSlide = useDocumentStore((state) => state.restoreDeletedSlide);
   const setActiveTool = useToolStore((state) => state.setActiveTool);
 
@@ -39,6 +43,9 @@ export function App() {
   const [fitVersion, setFitVersion] = useState(0);
   const [pagesSheetOpen, setPagesSheetOpen] = useState(false);
   const [optionsSheetOpen, setOptionsSheetOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
+  const [pdfProgress, setPdfProgress] = useState<PdfImportProgress | null>(null);
+  const pdfAbortRef = useRef<AbortController | null>(null);
   const [deletedInfo, setDeletedInfo] = useState<DeletedSlideInfo | null>(null);
   const [notice, setNotice] = useState<NoticeState | null>(null);
 
@@ -83,6 +90,38 @@ export function App() {
       );
     },
     [autosave],
+  );
+
+  const handleImportPdfFile = useCallback(
+    async (file: File) => {
+      if (readOnly) return;
+      setPagesSheetOpen(false);
+      setOptionsSheetOpen(false);
+      setDeletedInfo(null);
+      const controller = new AbortController();
+      pdfAbortRef.current = controller;
+      setPdfProgress({ currentPage: 1, totalPages: 1 });
+      const result = await importPdfToSlides(file, {
+        signal: controller.signal,
+        onProgress: setPdfProgress,
+      });
+      pdfAbortRef.current = null;
+      setPdfProgress(null);
+      if (!result.ok) {
+        setNotice({
+          message: result.error,
+          tone: result.cancelled ? 'info' : 'danger',
+        });
+        return;
+      }
+      insertSlides(result.slides);
+      setFitVersion((v) => v + 1);
+      setNotice({
+        message: `Added ${result.slides.length} ${result.slides.length === 1 ? 'page' : 'pages'} from PDF.`,
+        tone: 'success',
+      });
+    },
+    [insertSlides, readOnly],
   );
 
   const handleImageFile = useCallback(
@@ -158,6 +197,7 @@ export function App() {
           readOnly={readOnly}
           saveStatus={autosave.status}
           onDownloadBackup={autosave.downloadBackup}
+          onOpenProjects={() => setProjectsOpen(true)}
           onOpenPages={() => setPagesSheetOpen(true)}
           onOpenOptions={() => setOptionsSheetOpen(true)}
           onEnterPresent={() => {
@@ -232,6 +272,7 @@ export function App() {
           readOnly={readOnly}
           onSelectSlide={() => setPagesSheetOpen(false)}
           onDeleteSlide={actions.handleDeleteSlide}
+          onImportPdfFile={(file) => void handleImportPdfFile(file)}
         />
       </Sheet>
 
@@ -246,12 +287,61 @@ export function App() {
           backgroundColor={activeSlide.background.color}
           elementCount={activeSlide.elements.length}
           readOnly={readOnly}
+          onOpenProjects={() => {
+            setOptionsSheetOpen(false);
+            setProjectsOpen(true);
+          }}
           onSaveCopy={() => void autosave.downloadBackup()}
           onOpenCopyFile={(file) => void handleOpenCopyFile(file)}
           onAddImageFile={(file) => void handleImageFile(file)}
           onPasteImage={() => void imageDrop.pasteFromClipboardButton()}
         />
       </Sheet>
+
+      <ProjectsDialog
+        open={projectsOpen}
+        currentProjectId={projectId}
+        readOnly={readOnly}
+        onOpenChange={setProjectsOpen}
+        onSelectProject={async (id) => {
+          const ok = await autosave.switchToProject(id);
+          if (ok) setFitVersion((v) => v + 1);
+        }}
+        onCreateNew={async () => {
+          await autosave.createNewProject();
+          setFitVersion((v) => v + 1);
+        }}
+        onDuplicateCurrent={autosave.duplicateCurrentProject}
+        onDeleteProject={autosave.deleteProjectById}
+      />
+
+      {pdfProgress ? (
+        <Dialog
+          open
+          onOpenChange={() => undefined}
+          title="Importing PDF"
+          description={`Reading page ${pdfProgress.currentPage} of ${pdfProgress.totalPages}…`}
+        >
+          <div className="flex flex-col gap-3">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-muted">
+              <div
+                className="h-full rounded-full bg-accent transition-all"
+                style={{
+                  width: `${Math.round((pdfProgress.currentPage / Math.max(1, pdfProgress.totalPages)) * 100)}%`,
+                }}
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button
+                variant="secondary"
+                onClick={() => pdfAbortRef.current?.abort()}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      ) : null}
 
       <AppNotifications
         deletedInfo={deletedInfo}

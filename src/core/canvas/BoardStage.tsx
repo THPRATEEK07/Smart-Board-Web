@@ -7,9 +7,10 @@ import {
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from 'react';
-import { Layer, Rect, Stage } from 'react-konva';
+import { Layer, Rect, Shape, Stage } from 'react-konva';
 import type { Slide } from '../model';
 import { useToolStore, useViewportStore } from '../store';
+import { drawBackgroundGridOnCanvas } from '../../features/slides/gridBackground';
 import { clampScale, type Point2D } from './coordinates';
 import { ZoomControls } from './ZoomControls';
 
@@ -340,6 +341,20 @@ export function BoardStage({
                 shadowBlur={24}
                 shadowOffsetY={8}
               />
+              {slide.background.pattern && slide.background.pattern !== 'none' ? (
+                <Shape
+                  listening={false}
+                  sceneFunc={(ctx) => {
+                    drawBackgroundGridOnCanvas(
+                      ctx._context,
+                      slide.width,
+                      slide.height,
+                      slide.background.color,
+                      slide.background.pattern,
+                    );
+                  }}
+                />
+              ) : null}
             </Layer>
 
             {/* Layer 2: Committed content */}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHistoryStore } from '../history/historyStore';
-import type { ProjectDocument } from '../model';
+import { createDefaultProject, type ProjectDocument } from '../model';
+import { cloneAsNewProjectCopy } from './backup';
 import { useDocumentStore, useToolStore } from '../store';
 import {
   getContrastRatio,
@@ -13,8 +14,11 @@ import {
   saveImageAsset,
 } from './assets';
 import {
+  deleteProjectById as deleteStoredProject,
   downloadBackupFile,
+  listAllProjectSummaries,
   loadLatestProjectDocument,
+  loadProjectDocumentById,
   requestPersistentStorage,
   saveDirtyProjectChanges,
   saveFullDocument,
@@ -265,12 +269,73 @@ export function useAutosave() {
     }
   }, []);
 
+  const switchToProject = useCallback(
+    async (projectId: string): Promise<boolean> => {
+      await flushNow();
+      const result = await loadProjectDocumentById(projectId);
+      if (result.status !== 'ok') return false;
+      useHistoryStore.getState().resetAllHistory();
+      useDocumentStore.getState().loadDocument(result.document);
+      const firstSlide = result.document.slides[0];
+      if (firstSlide) {
+        ensureReadableInkForSlide(firstSlide.background.color);
+      }
+      setStatus(isReadOnlyRef.current ? 'readonly' : 'saved');
+      return true;
+    },
+    [flushNow],
+  );
+
+  const createNewProject = useCallback(async (): Promise<void> => {
+    if (isReadOnlyRef.current) return;
+    await flushNow();
+    const doc = createDefaultProject('Untitled lesson');
+    useHistoryStore.getState().resetAllHistory();
+    useDocumentStore.getState().loadDocument(doc);
+    await saveFullDocument(doc);
+    useDocumentStore.getState().markSaved(doc.project.slideIds, true);
+    setStatus('saved');
+  }, [flushNow]);
+
+  const duplicateCurrentProject = useCallback(async (): Promise<void> => {
+    if (isReadOnlyRef.current) return;
+    await flushNow();
+    const state = useDocumentStore.getState();
+    const slides = state.project.slideIds
+      .map((id) => state.slidesById[id])
+      .filter((s) => s !== undefined);
+    const cloned = cloneAsNewProjectCopy({ project: state.project, slides });
+    await saveFullDocument(cloned);
+  }, [flushNow]);
+
+  const deleteProjectById = useCallback(
+    async (projectId: string): Promise<void> => {
+      if (isReadOnlyRef.current) return;
+      const currentId = useDocumentStore.getState().project.id;
+      await deleteStoredProject(projectId);
+      if (projectId === currentId) {
+        const remaining = await listAllProjectSummaries();
+        const next = remaining[0];
+        if (next) {
+          await switchToProject(next.id);
+        } else {
+          await createNewProject();
+        }
+      }
+    },
+    [createNewProject, switchToProject],
+  );
+
   return {
     status,
     errorMessage,
     readOnly: status === 'readonly' || status === 'corrupted',
     downloadBackup,
     openBackupCopy,
+    switchToProject,
+    createNewProject,
+    duplicateCurrentProject,
+    deleteProjectById,
     flushNow,
   };
 }

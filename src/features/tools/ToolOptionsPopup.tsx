@@ -24,6 +24,7 @@ import {
   MIN_VISIBLE_CONTRAST_RATIO,
 } from '../../shared/tokens/contrast';
 import { BOARD_BACKGROUNDS, THICKNESS_PRESETS } from '../../shared/tokens/palette';
+import { BACKGROUND_PATTERNS } from '../slides/gridBackground';
 import { Button } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
 
@@ -78,6 +79,10 @@ export function ToolOptionsPopup({
   const setEraserSize = useToolStore((state) => state.setEraserSize);
   const setSelectionMode = useToolStore((state) => state.setSelectionMode);
   const setSlideBackground = useDocumentStore((state) => state.setSlideBackground);
+  const setSlidePattern = useDocumentStore((state) => state.setSlidePattern);
+  const currentPattern = useDocumentStore(
+    (state) => state.slidesById[slideId]?.background.pattern ?? 'none',
+  );
   const hasClipboard = useClipboardStore((state) => state.elements.length > 0);
 
   useEffect(() => {
@@ -371,6 +376,33 @@ export function ToolOptionsPopup({
                       style={{ backgroundColor: bg.hex }}
                     />
                     <span>{bg.id === 'green' ? 'Green' : bg.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <p className="m-0 mb-1.5 text-sm font-bold text-ink">Grid</p>
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Page grid">
+              {BACKGROUND_PATTERNS.map((pat) => {
+                const selected = currentPattern === pat.id;
+                return (
+                  <button
+                    key={pat.id}
+                    type="button"
+                    aria-label={`${pat.label} grid`}
+                    aria-pressed={selected}
+                    disabled={readOnly}
+                    onClick={() => setSlidePattern(slideId, pat.id)}
+                    className={cn(
+                      'min-h-10 cursor-pointer rounded-md border px-2 text-xs font-bold',
+                      selected
+                        ? 'border-accent bg-accent-soft text-accent'
+                        : 'border-border bg-surface text-ink hover:bg-surface-hover',
+                    )}
+                  >
+                    {pat.label}
                   </button>
                 );
               })}

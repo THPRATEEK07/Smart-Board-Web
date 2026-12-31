@@ -7,6 +7,7 @@ export {
   createBlankSlide,
   createDefaultProject,
   type Background,
+  type BackgroundPattern,
   type BackupAsset,
   type BaseElement,
   type BoardElement,
@@ -23,6 +24,7 @@ export {
   type TextElement,
 } from './types';
 export {
+  backgroundPatternSchema,
   backgroundSchema,
   backupAssetSchema,
   baseElementSchema,

@@ -2,11 +2,13 @@ import { create } from 'zustand';
 import {
   createBlankSlide,
   createDefaultProject,
+  type BackgroundPattern,
   type BoardElement,
   type Project,
   type ProjectDocument,
   type Slide,
 } from '../model';
+import { createId } from '../../shared/utils/id';
 
 export interface DeletedSlideInfo {
   slide: Slide;
@@ -25,10 +27,15 @@ export interface DocumentState {
   renameProject: (name: string) => void;
   setActiveSlide: (slideId: string) => void;
   addSlide: () => Slide;
+  insertSlideAfter: (afterSlideId: string) => Slide;
+  insertSlides: (slides: readonly Slide[], insertIndex?: number) => void;
+  duplicateSlide: (slideId: string) => Slide | null;
+  moveSlide: (slideId: string, toIndex: number) => void;
   deleteSlide: (slideId: string) => DeletedSlideInfo | null;
   restoreDeletedSlide: (info: DeletedSlideInfo) => void;
   clearSlide: (slideId: string) => void;
   setSlideBackground: (slideId: string, color: string) => void;
+  setSlidePattern: (slideId: string, pattern: BackgroundPattern) => void;
   replaceSlideElements: (slideId: string, elements: BoardElement[]) => void;
   addElement: (slideId: string, element: BoardElement) => void;
   removeElement: (slideId: string, elementId: string) => void;
@@ -89,6 +96,124 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
       projectDirty: true,
     }));
     return slide;
+  },
+
+  insertSlideAfter: (afterSlideId) => {
+    const state = get();
+    const refSlide = state.slidesById[afterSlideId];
+    const slide = createBlankSlide({
+      background: refSlide
+        ? { ...refSlide.background }
+        : undefined,
+    });
+    const idx = state.project.slideIds.indexOf(afterSlideId);
+    const nextSlideIds = [...state.project.slideIds];
+    nextSlideIds.splice(idx === -1 ? nextSlideIds.length : idx + 1, 0, slide.id);
+    set({
+      project: { ...state.project, slideIds: nextSlideIds, updatedAt: Date.now() },
+      slidesById: { ...state.slidesById, [slide.id]: slide },
+      activeSlideId: slide.id,
+      dirtySlideIds: addUnique(state.dirtySlideIds, slide.id),
+      projectDirty: true,
+    });
+    return slide;
+  },
+
+  insertSlides: (slides, insertIndex) => {
+    if (slides.length === 0) return;
+    set((state) => {
+      const nextIds = [...state.project.slideIds];
+      const nextById = { ...state.slidesById };
+      let nextDirty = [...state.dirtySlideIds];
+      const at =
+        insertIndex === undefined
+          ? nextIds.length
+          : Math.max(0, Math.min(nextIds.length, insertIndex));
+      const addedIds: string[] = [];
+      for (const s of slides) {
+        nextById[s.id] = s;
+        addedIds.push(s.id);
+        nextDirty = addUnique(nextDirty, s.id);
+      }
+      nextIds.splice(at, 0, ...addedIds);
+      return {
+        project: { ...state.project, slideIds: nextIds, updatedAt: Date.now() },
+        slidesById: nextById,
+        activeSlideId: addedIds[0] ?? state.activeSlideId,
+        dirtySlideIds: nextDirty,
+        projectDirty: true,
+      };
+    });
+  },
+
+  duplicateSlide: (slideId) => {
+    const state = get();
+    const source = state.slidesById[slideId];
+    if (!source) return null;
+    const groupMap = new Map<string, string>();
+    const mapGroup = (old?: string) => {
+      if (!old) return undefined;
+      const existing = groupMap.get(old);
+      if (existing) return existing;
+      const next = createId();
+      groupMap.set(old, next);
+      return next;
+    };
+    const clonedElements: BoardElement[] = source.elements.map((el) => {
+      const nextGroup = mapGroup(el.groupId);
+      const groupPatch = nextGroup ? { groupId: nextGroup } : {};
+      if (el.type === 'stroke') {
+        return {
+          ...el,
+          id: createId(),
+          ...groupPatch,
+          points: el.points.map((p) => ({ ...p })),
+        };
+      }
+      if (el.type === 'image') {
+        return {
+          ...el,
+          id: createId(),
+          ...groupPatch,
+          ...(el.crop ? { crop: { ...el.crop } } : {}),
+        };
+      }
+      return { ...el, id: createId(), ...groupPatch };
+    });
+    const copy: Slide = {
+      ...source,
+      id: createId(),
+      background: { ...source.background },
+      elements: clonedElements,
+    };
+    const idx = state.project.slideIds.indexOf(slideId);
+    const nextIds = [...state.project.slideIds];
+    nextIds.splice(idx === -1 ? nextIds.length : idx + 1, 0, copy.id);
+    set({
+      project: { ...state.project, slideIds: nextIds, updatedAt: Date.now() },
+      slidesById: { ...state.slidesById, [copy.id]: copy },
+      activeSlideId: copy.id,
+      dirtySlideIds: addUnique(state.dirtySlideIds, copy.id),
+      projectDirty: true,
+    });
+    return copy;
+  },
+
+  moveSlide: (slideId, toIndex) => {
+    set((state) => {
+      const fromIndex = state.project.slideIds.indexOf(slideId);
+      if (fromIndex === -1) return state;
+      const clamped = Math.max(0, Math.min(state.project.slideIds.length - 1, toIndex));
+      if (clamped === fromIndex) return state;
+      const nextIds = [...state.project.slideIds];
+      const [moved] = nextIds.splice(fromIndex, 1);
+      if (!moved) return state;
+      nextIds.splice(clamped, 0, moved);
+      return {
+        project: { ...state.project, slideIds: nextIds, updatedAt: Date.now() },
+        projectDirty: true,
+      };
+    });
   },
 
   deleteSlide: (slideId) => {
@@ -166,7 +291,29 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
         project: { ...state.project, updatedAt: Date.now() },
         slidesById: {
           ...state.slidesById,
-          [slideId]: { ...slide, background: { type: 'solid', color } },
+          [slideId]: { ...slide, background: { ...slide.background, color } },
+        },
+        dirtySlideIds: addUnique(state.dirtySlideIds, slideId),
+        projectDirty: true,
+      };
+    });
+  },
+
+  setSlidePattern: (slideId, pattern) => {
+    set((state) => {
+      const slide = state.slidesById[slideId];
+      if (!slide || (slide.background.pattern ?? 'none') === pattern) return state;
+      return {
+        project: { ...state.project, updatedAt: Date.now() },
+        slidesById: {
+          ...state.slidesById,
+          [slideId]: {
+            ...slide,
+            background: {
+              ...slide.background,
+              pattern: pattern === 'none' ? undefined : pattern,
+            },
+          },
         },
         dirtySlideIds: addUnique(state.dirtySlideIds, slideId),
         projectDirty: true,

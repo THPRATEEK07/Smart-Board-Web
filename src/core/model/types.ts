@@ -142,9 +142,12 @@ export interface BackupAsset {
  */
 export type BoardElement = Stroke | ShapeElement | BoardImageElement | TextElement;
 
+export type BackgroundPattern = 'none' | 'square' | 'dot' | 'isometric' | 'graph';
+
 export interface Background {
   type: 'solid';
   color: string;
+  pattern?: BackgroundPattern;
 }
 
 export interface Slide {

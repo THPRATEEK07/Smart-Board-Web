@@ -12,6 +12,7 @@ import {
 import { BOARD_BACKGROUNDS, THICKNESS_PRESETS } from '../../shared/tokens/palette';
 import { Button } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
+import { BACKGROUND_PATTERNS } from '../slides/gridBackground';
 import { BackupActions } from './BackupActions';
 
 export interface PropertiesPanelProps {
@@ -19,6 +20,7 @@ export interface PropertiesPanelProps {
   backgroundColor: string;
   elementCount: number;
   readOnly?: boolean;
+  onOpenProjects?: () => void;
   onSaveCopy?: () => void;
   onOpenCopyFile?: (file: File) => void;
   onAddImageFile?: (file: File) => void;
@@ -30,6 +32,7 @@ export function PropertiesPanel({
   backgroundColor,
   elementCount,
   readOnly = false,
+  onOpenProjects,
   onSaveCopy,
   onOpenCopyFile,
   onAddImageFile,
@@ -53,6 +56,10 @@ export function PropertiesPanel({
   const setEraserMode = useToolStore((state) => state.setEraserMode);
   const setEraserSize = useToolStore((state) => state.setEraserSize);
   const setSlideBackground = useDocumentStore((state) => state.setSlideBackground);
+  const setSlidePattern = useDocumentStore((state) => state.setSlidePattern);
+  const currentPattern = useDocumentStore(
+    (state) => state.slidesById[slideId]?.background.pattern ?? 'none',
+  );
 
   const visibleSwatches = getVisibleInkSwatches(backgroundColor);
 
@@ -355,6 +362,39 @@ export function PropertiesPanel({
           })}
         </div>
       </section>
+
+      <section aria-label="Page grid">
+        <h2 className="m-0 mb-2 text-base font-bold text-ink">Grid</h2>
+        <div className="flex flex-wrap gap-1.5">
+          {BACKGROUND_PATTERNS.map((pat) => {
+            const selected = currentPattern === pat.id;
+            return (
+              <button
+                key={pat.id}
+                type="button"
+                aria-label={`${pat.label} grid`}
+                aria-pressed={selected}
+                disabled={readOnly}
+                onClick={() => setSlidePattern(slideId, pat.id)}
+                className={cn(
+                  'min-h-10 cursor-pointer rounded-md border-2 px-2.5 text-sm',
+                  selected
+                    ? 'border-accent bg-accent-soft font-bold text-accent'
+                    : 'border-border bg-surface text-ink hover:bg-surface-hover',
+                )}
+              >
+                {pat.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {onOpenProjects ? (
+        <Button variant="secondary" onClick={onOpenProjects} className="w-full">
+          <span>Your boards</span>
+        </Button>
+      ) : null}
 
       <div className="border-t border-border pt-4">
         <Button

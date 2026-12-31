@@ -128,9 +128,18 @@ export const boardElementSchema = z.discriminatedUnion('type', [
   textElementSchema,
 ]);
 
+export const backgroundPatternSchema = z.enum([
+  'none',
+  'square',
+  'dot',
+  'isometric',
+  'graph',
+]);
+
 export const backgroundSchema = z.object({
   type: z.literal('solid'),
   color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
+  pattern: backgroundPatternSchema.optional(),
 });
 
 export const slideSchema = z.object({

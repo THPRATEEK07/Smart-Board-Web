@@ -1,4 +1,4 @@
-import { Menu, Play } from 'lucide-react';
+import { FolderOpen, Menu, Play } from 'lucide-react';
 import { SaveStatusIndicator } from '../core/persistence/SaveStatus';
 import type { SaveStatus } from '../core/persistence/useAutosave';
 import { UndoRedoButtons } from '../features/tools/UndoRedoButtons';
@@ -11,6 +11,7 @@ export interface TopBarProps {
   readOnly: boolean;
   saveStatus: SaveStatus;
   onDownloadBackup: () => void;
+  onOpenProjects?: () => void;
   onOpenPages: () => void;
   onOpenOptions: () => void;
   onEnterPresent: () => void;
@@ -22,6 +23,7 @@ export function TopBar({
   readOnly,
   saveStatus,
   onDownloadBackup,
+  onOpenProjects,
   onOpenPages,
   onOpenOptions,
   onEnterPresent,
@@ -45,7 +47,20 @@ export function TopBar({
             <UndoRedoButtons slideId={activeSlideId} compact readOnly={readOnly} />
           </>
         ) : (
-          <ProjectTitleInput readOnly={readOnly} />
+          <>
+            {onOpenProjects ? (
+              <Button
+                variant="ghost"
+                aria-label="Boards"
+                onClick={onOpenProjects}
+                className="px-2.5"
+              >
+                <FolderOpen className="h-5 w-5" aria-hidden="true" />
+                <span>Boards</span>
+              </Button>
+            ) : null}
+            <ProjectTitleInput readOnly={readOnly} />
+          </>
         )}
       </div>
 

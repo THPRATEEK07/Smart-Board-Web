@@ -11,7 +11,7 @@ test('floating bar docks left/right, hides/restores, opens/closes popups, and wo
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   await expect(page.getByTestId('pager-capsule')).toBeVisible();
   await expect(page.getByTestId('page-count')).toHaveText('1/1');
 

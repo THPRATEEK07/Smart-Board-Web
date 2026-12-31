@@ -7,7 +7,7 @@ test('renders the right layout mode with no console errors', async ({ page }, te
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
 
   if (testInfo.project.name === 'phone') {
     await expect(page.getByRole('button', { name: 'Pages' })).toBeVisible();

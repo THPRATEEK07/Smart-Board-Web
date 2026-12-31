@@ -16,7 +16,7 @@ test('P2.E writing tools: highlighter, palm toggle, laser (unsaved), partial era
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   const stage = page.getByTestId('board-stage-container');
   const inkCanvas = stage.locator('canvas').nth(1);
   const box = await stage.boundingBox();

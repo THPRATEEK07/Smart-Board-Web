@@ -22,6 +22,7 @@ import {
   requestPersistentStorage,
   saveDirtyProjectChanges,
   saveFullDocument,
+  type LoadLatestResult,
 } from './db';
 import { acquireTabLock } from './tabLock';
 
@@ -77,7 +78,22 @@ export function useAutosave() {
   const loadLatestFromStorage = useCallback(
     async (isCancelled: () => boolean, isResume = false) => {
       try {
-        const result = await loadLatestProjectDocument();
+        let result: LoadLatestResult | null = null;
+        if (!isResume) {
+          let requestedId: string | null = null;
+          try {
+            requestedId = window.sessionStorage.getItem('sb_open_project_id');
+            if (requestedId) window.sessionStorage.removeItem('sb_open_project_id');
+          } catch {
+            requestedId = null;
+          }
+          if (requestedId) {
+            result = await loadProjectDocumentById(requestedId);
+          }
+        }
+        if (!result || result.status === 'empty') {
+          result = await loadLatestProjectDocument();
+        }
         if (isCancelled()) return;
 
         if (result.status === 'corrupted') {

@@ -18,7 +18,7 @@ test('Ctrl+V pastes whichever was copied most recently: board item or external i
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   const stage = page.getByTestId('board-stage-container');
   const inkCanvas = stage.locator('canvas').nth(1);
   const blank = await readCanvasDataUrl(inkCanvas);

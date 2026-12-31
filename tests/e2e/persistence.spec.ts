@@ -22,7 +22,7 @@ test('reload restores drawn stroke, board name, and added page', async ({
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   await expect(page.getByTestId('save-status')).toBeVisible();
 
   if (testInfo.project.name !== 'phone') {
@@ -78,7 +78,7 @@ test('closing the tab mid-stroke keeps previously saved work intact', async ({
   test.skip(testInfo.project.name !== 'desktop', 'Run multi-tab / mid-stroke once on desktop');
 
   const tab1 = await context.newPage();
-  await tab1.goto('/');
+  await tab1.goto('/board/');
   await expect(tab1.getByTestId('save-status')).toContainText('Saved');
 
   const stage = tab1.getByTestId('board-stage-container');
@@ -105,7 +105,7 @@ test('closing the tab mid-stroke keeps previously saved work intact', async ({
   const tab2 = await context.newPage();
   const errors: string[] = [];
   tab2.on('pageerror', (error) => errors.push(error.message));
-  await tab2.goto('/');
+  await tab2.goto('/board/');
   await expect(tab2.getByTestId('save-status')).toContainText('Saved');
   const restored = await tab2.getByTestId('board-stage-container').screenshot();
   expect(Buffer.compare(blank, restored)).not.toBe(0);
@@ -119,12 +119,12 @@ test('opening a second tab on the same project opens it view only', async ({
   test.skip(testInfo.project.name !== 'desktop', 'Run two-tab lock test once on desktop');
 
   const tab1 = await context.newPage();
-  await tab1.goto('/');
+  await tab1.goto('/board/');
   await expect(tab1.getByTestId('save-status')).toContainText('Saved');
   await expect(tab1.getByTestId('readonly-banner')).toHaveCount(0);
 
   const tab2 = await context.newPage();
-  await tab2.goto('/');
+  await tab2.goto('/board/');
   await expect(tab2.getByTestId('readonly-banner')).toBeVisible();
   await expect(tab2.getByRole('button', { name: 'Pen', exact: true })).toBeDisabled();
   await expect(tab2.getByRole('button', { name: 'Add page' })).toBeDisabled();

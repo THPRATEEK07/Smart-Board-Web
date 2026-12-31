@@ -12,7 +12,7 @@ test('angle arms drag to reflex angles (>180°) and persist across duplicate/und
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
 
   // Place Angle shape (centred & auto-selected: 340x340, arm1=0°, arm2=45°)
   await page.getByRole('button', { name: 'Shapes' }).click();

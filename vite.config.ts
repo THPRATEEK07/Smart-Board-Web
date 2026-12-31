@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -7,6 +8,17 @@ const base = process.env.VITE_BASE_PATH || '/';
 
 export default defineConfig({
   base,
+  build: {
+    rollupOptions: {
+      input: {
+        home: resolve(__dirname, 'index.html'),
+        board: resolve(__dirname, 'board/index.html'),
+        teachers: resolve(__dirname, 'teachers/index.html'),
+        maths: resolve(__dirname, 'maths/index.html'),
+        annotatePdf: resolve(__dirname, 'annotate-pdf/index.html'),
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -53,7 +65,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,mjs,css,html,svg,woff,woff2,ttf}'],
+        navigateFallback: null,
+        globPatterns: ['**/*.{js,mjs,css,html,png,woff,woff2,ttf}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),

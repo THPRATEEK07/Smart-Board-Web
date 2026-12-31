@@ -12,7 +12,7 @@ test('Phase 5: exports PNG and PDF including Hindi text and grid backgrounds', a
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   const stage = page.getByTestId('board-stage-container');
   const box = await stage.boundingBox();
   expect(box).not.toBeNull();

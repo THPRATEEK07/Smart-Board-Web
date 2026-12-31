@@ -1,4 +1,5 @@
 import { Dialog } from '../../shared/ui';
+import { InstallButton } from '../../shared/ui/InstallButton';
 
 export interface HelpDialogProps {
   open: boolean;
@@ -65,6 +66,16 @@ export function HelpDialog({ open, onOpenChange }: HelpDialogProps) {
             </section>
           ))}
         </div>
+
+        <section aria-label="Install offline app" className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface p-3">
+          <div className="min-w-0">
+            <h3 className="m-0 text-sm font-bold text-ink">Work offline</h3>
+            <p className="m-0 text-xs text-ink-muted">
+              Install SKETORA on this device for instant launch without internet.
+            </p>
+          </div>
+          <InstallButton variant="secondary" />
+        </section>
 
         <section aria-label="Keyboard shortcuts">
           <h3 className="m-0 mb-2 text-sm font-bold text-ink">Keyboard shortcuts</h3>

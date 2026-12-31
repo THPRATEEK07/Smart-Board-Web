@@ -26,7 +26,7 @@ test('draw, undo, redo, erase, and keep black stroke visible on black page', asy
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   const stage = page.getByTestId('board-stage-container');
   const inkCanvas = stage.locator('canvas').nth(1);
   const box = await stage.boundingBox();
@@ -88,7 +88,7 @@ test('phone thickness check: Thin, Medium, and Thick strokes visible at fit and 
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'Phone-specific visual check');
 
-  await page.goto('/');
+  await page.goto('/board/');
   const stage = page.getByTestId('board-stage-container');
   const box = await stage.boundingBox();
   expect(box).not.toBeNull();

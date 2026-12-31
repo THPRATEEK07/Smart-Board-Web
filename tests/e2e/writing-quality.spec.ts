@@ -14,7 +14,7 @@ test('writing stays sharp on high-DPI screens, zoomed, and after reload', async 
     deviceScaleFactor: 2,
   });
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/board/');
 
   const stage = page.getByTestId('board-stage-container');
   const inkCanvas = stage.locator('canvas').nth(1);

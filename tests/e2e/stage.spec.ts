@@ -7,7 +7,7 @@ test('stage fits slide, zooms in/out, and resets screen', async ({ page }) => {
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   const canvas = page.locator('canvas').first();
   await expect(canvas).toBeVisible();
 

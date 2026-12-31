@@ -9,7 +9,7 @@ test('adds, switches, deletes a page, and restores it via Undo toast', async ({
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
 
   await page.getByRole('button', { name: 'Pages' }).click();
   await expect(page.getByRole('button', { name: 'Delete page 1' })).toBeDisabled();

@@ -20,7 +20,7 @@ test('adds an image, rejects unsupported file, eraser ignores image, and backup 
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   const stage = page.getByTestId('board-stage-container');
   const inkCanvas = stage.locator('canvas').nth(1);
   const box = await stage.boundingBox();

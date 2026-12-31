@@ -27,7 +27,7 @@ test('saves a backup copy, reopens it as a new copy, and rejects damaged files',
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   await expect(page.getByTestId('save-status')).toBeVisible();
 
   if (testInfo.project.name !== 'phone') {

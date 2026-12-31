@@ -9,7 +9,7 @@ test('Phase 7: welcome tip dismisses, Help dialog opens, and button size option 
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
 
   // Dismissible welcome tip never blocks writing
   const tip = page.getByTestId('welcome-tip');

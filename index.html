@@ -2,17 +2,225 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>SKETORA — Online Whiteboard &amp; Digital Smartboard for Teachers</title>
     <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+      name="description"
+      content="SKETORA is a simple online whiteboard and digital smartboard for teachers. Write naturally, draw maths shapes, annotate PDFs online, and work offline. Saved privately on your device."
     />
     <meta name="theme-color" content="#FAD02C" />
+    <link rel="canonical" href="https://sketora.pages.dev/" />
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-    <title>SKETORA — Online Whiteboard &amp; Digital Smartboard</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SKETORA" />
+    <meta property="og:title" content="SKETORA — Online Whiteboard & Digital Smartboard" />
+    <meta
+      property="og:description"
+      content="A calm, offline-ready online teaching board for laptops, interactive panels, tablets, and phones. A product of Wavesites."
+    />
+    <meta property="og:url" content="https://sketora.pages.dev/" />
+    <meta property="og:image" content="https://sketora.pages.dev/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SKETORA — Online Whiteboard & Digital Smartboard" />
+    <meta
+      name="twitter:description"
+      content="Simple online teaching board with shapes, grids, PDF annotation, maths tools, and offline saving."
+    />
+    <meta name="twitter:image" content="https://sketora.pages.dev/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Wavesites",
+            "url": "https://sketora.pages.dev/",
+            "sameAs": [
+              "https://www.instagram.com/wavesites.pvt/",
+              "https://www.linkedin.com/company/wavesite/"
+            ]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "SKETORA",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Any (Web browser, Windows, macOS, Android, iOS)",
+            "description": "Online whiteboard and digital smartboard for teachers. Write, draw maths shapes, annotate PDFs online, and export PNG or PDF offline.",
+            "url": "https://sketora.pages.dev/",
+            "publisher": {
+              "@type": "Organization",
+              "name": "Wavesites"
+            }
+          }
+        ]
+      }
+    </script>
   </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+  <body class="bg-canvas-surround text-ink">
+    <div class="flex min-h-dvh flex-col">
+      <header class="border-b border-border bg-surface">
+        <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-3">
+          <a href="./" class="inline-flex shrink-0 items-center gap-2.5 text-xl font-bold text-ink no-underline">
+            <img src="./logo.png" alt="SKETORA logo" class="h-10 w-10 rounded-md" />
+            <span>SKETORA</span>
+          </a>
+          <nav aria-label="Guides" class="flex shrink-0 items-center gap-4 text-sm font-bold">
+            <a href="./teachers/" class="hidden text-ink-muted no-underline hover:text-accent sm:inline">For teachers</a>
+            <a href="./maths/" class="hidden text-ink-muted no-underline hover:text-accent sm:inline">Maths</a>
+            <a href="./annotate-pdf/" class="hidden text-ink-muted no-underline hover:text-accent sm:inline">Annotate PDF</a>
+            <a
+              href="./board/"
+              class="whitespace-nowrap rounded-md bg-accent px-3.5 py-2 text-on-accent no-underline hover:bg-accent-hover"
+            >
+              Open board
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      <main class="mx-auto w-full max-w-5xl flex-1 px-5 py-10">
+        <section class="text-center">
+          <img
+            src="./logo.png"
+            alt="SKETORA whiteboard logo"
+            class="mx-auto mb-5 h-24 w-24 rounded-xl shadow-md"
+          />
+          <h1 class="mx-auto m-0 max-w-3xl text-3xl font-bold tracking-tight text-ink sm:text-5xl">
+            SKETORA — Online Whiteboard &amp; Digital Smartboard
+          </h1>
+          <p class="mx-auto mt-4 max-w-2xl text-lg text-ink-muted">
+            A calm, easy online teaching board built for schools and colleges. Start writing
+            in seconds on a laptop, interactive panel, tablet, or phone — no account needed,
+            and it keeps working offline.
+          </p>
+
+          <div id="home-launcher" class="mt-7">
+            <div class="flex flex-wrap justify-center gap-3">
+              <a
+                href="./board/"
+                class="inline-flex min-h-14 items-center rounded-md bg-accent px-6 text-lg font-bold text-on-accent no-underline hover:bg-accent-hover"
+              >
+                Open board
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Features">
+          <article class="rounded-xl border border-border bg-surface p-5">
+            <h2 class="m-0 text-lg font-bold text-ink">Natural writing &amp; palm rejection</h2>
+            <p class="m-0 mt-2 text-base text-ink-muted">
+              Switch between pen, pencil, marker, highlighter, laser pointer, and text. Rest
+              your palm on the screen safely while writing with a stylus.
+            </p>
+          </article>
+          <article class="rounded-xl border border-border bg-surface p-5">
+            <h2 class="m-0 text-lg font-bold text-ink">Maths whiteboard &amp; shapes</h2>
+            <p class="m-0 mt-2 text-base text-ink-muted">
+              Insert 2D and 3D outlines with optional fill colours, draggable 0°–360° angles,
+              coordinate axes, grids, a safe scientific calculator, graphs, and equations.
+            </p>
+          </article>
+          <article class="rounded-xl border border-border bg-surface p-5">
+            <h2 class="m-0 text-lg font-bold text-ink">Annotate PDF online &amp; export</h2>
+            <p class="m-0 mt-2 text-base text-ink-muted">
+              Import worksheets as locked page backgrounds, highlight and explain over them,
+              then export crisp PNG or PDF files — including Hindi and other scripts.
+            </p>
+          </article>
+        </section>
+
+        <section class="mt-12 grid gap-6 md:grid-cols-2">
+          <div class="rounded-xl border border-border bg-surface p-6">
+            <h2 class="m-0 text-xl font-bold text-ink">How to start</h2>
+            <ol class="mt-3 flex list-decimal flex-col gap-2 pl-5 text-base text-ink-muted">
+              <li>Click <strong>Create new board</strong> to open a blank page right away.</li>
+              <li>Pick Pen, Shapes, Text, Image, or Import PDF from the floating bottom bar.</li>
+              <li>Your pages save automatically on this device. Use Export or Save a copy whenever you want to share or back up a lesson.</li>
+            </ol>
+          </div>
+          <div class="rounded-xl border border-border bg-surface p-6">
+            <h2 class="m-0 text-xl font-bold text-ink">Privacy first</h2>
+            <p class="m-0 mt-3 text-base text-ink-muted">
+              SKETORA requires no sign-up and sends nothing to a server. Your boards, images,
+              and imported PDFs stay saved privately inside this browser on your device. Use
+              <strong>Save a copy</strong> to move a lesson to another computer.
+            </p>
+          </div>
+        </section>
+
+        <section class="mt-12 rounded-xl border border-border bg-surface p-6" aria-label="Common questions">
+          <h2 class="m-0 text-xl font-bold text-ink">Common questions</h2>
+          <div class="mt-4 flex flex-col gap-4">
+            <div>
+              <h3 class="m-0 text-base font-bold text-ink">Does SKETORA work offline?</h3>
+              <p class="m-0 mt-1 text-base text-ink-muted">
+                Yes. Once loaded (or installed using the Install SKETORA button), writing,
+                shapes, PDF import, calculator, graphs, equations, and exports all work
+                without an internet connection.
+              </p>
+            </div>
+            <div>
+              <h3 class="m-0 text-base font-bold text-ink">What happens if I close the tab by mistake?</h3>
+              <p class="m-0 mt-1 text-base text-ink-muted">
+                Every change saves automatically to your device storage. Reopen SKETORA and
+                choose Continue last board to pick up where you left off.
+              </p>
+            </div>
+            <div>
+              <h3 class="m-0 text-base font-bold text-ink">Can I use Hindi or other languages?</h3>
+              <p class="m-0 mt-1 text-base text-ink-muted">
+                Yes. The text tool supports Hindi (Devanagari) and other scripts, and PNG and
+                PDF exports preserve proper letter shaping.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="mt-10 grid gap-3 sm:grid-cols-3" aria-label="Explore guides">
+          <a href="./teachers/" class="rounded-lg border border-border bg-surface p-4 text-ink no-underline hover:border-accent">
+            <strong class="block text-base text-accent">Online whiteboard for teachers →</strong>
+            <span class="mt-1 block text-sm text-ink-muted">Classroom tips for panels, projectors, and phones.</span>
+          </a>
+          <a href="./maths/" class="rounded-lg border border-border bg-surface p-4 text-ink no-underline hover:border-accent">
+            <strong class="block text-base text-accent">Maths whiteboard →</strong>
+            <span class="mt-1 block text-sm text-ink-muted">Shapes, angles, graph paper, calculator, and plots.</span>
+          </a>
+          <a href="./annotate-pdf/" class="rounded-lg border border-border bg-surface p-4 text-ink no-underline hover:border-accent">
+            <strong class="block text-base text-accent">Annotate PDF online →</strong>
+            <span class="mt-1 block text-sm text-ink-muted">Open worksheets locally, mark up, and export.</span>
+          </a>
+        </section>
+      </main>
+
+      <footer class="mt-12 border-t border-border bg-surface">
+        <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-6 text-sm text-ink-muted">
+          <div class="flex items-center gap-3">
+            <img src="./wavesites.png" alt="Wavesites" class="h-8 w-8 rounded-full" />
+            <span class="font-bold text-ink">A product of Wavesites</span>
+          </div>
+          <div class="flex items-center gap-4 font-bold">
+            <a
+              href="https://www.instagram.com/wavesites.pvt/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-accent no-underline hover:underline"
+            >
+              Instagram
+            </a>
+            <a
+              href="https://www.linkedin.com/company/wavesite/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-accent no-underline hover:underline"
+            >
+              LinkedIn
+            </a>
+          </div>
+        </div>
+      </footer>
+    </div>
+    <script type="module" src="/src/home/main.tsx"></script>
   </body>
 </html>

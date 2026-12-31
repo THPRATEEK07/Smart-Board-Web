@@ -14,7 +14,7 @@ test('shape fill colour works when adding and editing, hides on lines/axes, pers
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   const stage = page.getByTestId('board-stage-container');
   const inkCanvas = stage.locator('canvas').nth(1);
   const blank = await readCanvasDataUrl(inkCanvas);

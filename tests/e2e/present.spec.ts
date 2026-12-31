@@ -9,7 +9,7 @@ test('enters presentation mode, switches pages, uses Pen/Eraser, and exits', asy
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
 
   // Add a second page first so Previous/Next can be exercised.
   await page.getByRole('button', { name: 'Pages' }).click();

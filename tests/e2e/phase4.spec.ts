@@ -15,7 +15,7 @@ test('Phase 4: insert/duplicate/reorder pages, grid backgrounds, and project lis
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   const stage = page.getByTestId('board-stage-container');
   const bgCanvas = stage.locator('canvas').nth(0);
   const plainBg = await readCanvasDataUrl(bgCanvas);

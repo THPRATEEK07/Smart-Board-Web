@@ -13,7 +13,7 @@ test('places a shape centred and selected, moves/duplicates/deletes/undoes, and 
   });
   page.on('pageerror', (error) => errors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/board/');
   const stage = page.getByTestId('board-stage-container');
   const inkCanvas = stage.locator('canvas').nth(1);
   const blank = await readCanvasDataUrl(inkCanvas);

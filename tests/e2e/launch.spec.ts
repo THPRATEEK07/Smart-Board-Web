@@ -70,7 +70,7 @@ test('SKETORA launch: home page, SEO guides, My boards, Back button, Install dia
   // 5. sitemap.xml and robots.txt are served
   const sitemapRes = await page.request.get('/sitemap.xml');
   expect(sitemapRes.ok()).toBe(true);
-  expect(await sitemapRes.text()).toContain('https://sketora.pages.dev/teachers/');
+  expect(await sitemapRes.text()).toContain('https://sketora.netlify.app/teachers/');
 
   const robotsRes = await page.request.get('/robots.txt');
   expect(robotsRes.ok()).toBe(true);

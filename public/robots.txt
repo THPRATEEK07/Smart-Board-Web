@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /board/
 
-Sitemap: https://sketora.pages.dev/sitemap.xml
+Sitemap: https://sketora.netlify.app/sitemap.xml

@@ -125,9 +125,9 @@ Open the local URL shown in the terminal (the home page is `/` and the board is 
 
 ## Deploying
 
-SKETORA builds as a static multi-page site into `dist/` (`/`, `/board/`, `/teachers/`, `/maths/`, `/annotate-pdf/`, `sitemap.xml`, `robots.txt`, and `sw.js`). It works directly on free static hosts such as **Cloudflare Pages** or **GitHub Pages** with no server-side rewrite rules needed.
+SKETORA builds as a static multi-page site into `dist/` (`/`, `/board/`, `/teachers/`, `/maths/`, `/annotate-pdf/`, `sitemap.xml`, `robots.txt`, and `sw.js`). It works directly on free static hosts such as **Netlify**, **Cloudflare Pages**, or **GitHub Pages** with no server-side rewrite rules needed.
 
-Before deploying to your own domain, update the placeholder URL (`https://sketora.pages.dev`) in:
+The live site URL (`https://sketora.netlify.app`) is configured in:
 - `src/shared/config/site.ts` (`SITE_URL`)
 - `index.html`, `teachers/index.html`, `maths/index.html`, and `annotate-pdf/index.html` (canonical, Open Graph, Twitter, and JSON-LD URLs)
 - `public/sitemap.xml` and `public/robots.txt`
@@ -138,7 +138,6 @@ Before deploying to your own domain, update the placeholder URL (`https://sketor
 
 - **Local-only storage:** There is no cloud sync or user account system. Clearing browser data deletes local boards unless exported with **Save a copy**.
 - **Animated GIFs:** Imported GIFs are kept as a single still frame.
-- **Placeholder site URL:** Canonical, OG, sitemap, and robots URLs currently use `https://sketora.pages.dev` until replaced with the final live domain.
 - **Hardware testing needed:** Physical stylus pressure and palm rejection, real phone/tablet safe areas, projector clickers, iOS Safari *Add to Home Screen* offline launch, and Hindi rendering across all target operating systems cannot be fully verified in automated headless browsers.
 - **Build notice:** Vite logs a harmless future-compatibility notice regarding `__dirname` in `vite.config.ts`.
 - **Internal storage key names:** For backwards compatibility with existing saved boards, the IndexedDB database name remains `universal-smartboard`.

@@ -16,7 +16,7 @@ export interface ToolState {
 }
 
 export const useToolStore = create<ToolState>((set) => ({
-  activeTool: 'pen',
+  activeTool: 'hand',
   color: DEFAULT_INK_COLOR,
   strokeWidth: DEFAULT_STROKE_WIDTH,
   opacity: 1,

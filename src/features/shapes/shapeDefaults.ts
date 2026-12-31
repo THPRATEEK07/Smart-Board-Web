@@ -21,7 +21,7 @@ export const SHAPE_CATALOG: readonly ShapeCatalogEntry[] = [
   { kind: 'circle', label: 'Circle', defaultWidth: 260, defaultHeight: 260 },
   { kind: 'triangle', label: 'Triangle', defaultWidth: 300, defaultHeight: 250 },
   { kind: 'polygon', label: 'Hexagon', defaultWidth: 280, defaultHeight: 250 },
-  { kind: 'angle', label: 'Angle', defaultWidth: 280, defaultHeight: 210, angleDeg: 45 },
+  { kind: 'angle', label: 'Angle', defaultWidth: 340, defaultHeight: 340, angleDeg: 45 },
   { kind: 'axes', label: 'Axes', defaultWidth: 440, defaultHeight: 360 },
 ] as const;
 
@@ -82,7 +82,9 @@ export function createCenteredShape(
     height: entry.defaultHeight,
     color,
     strokeWidth: Math.max(4, strokeWidth),
-    ...(entry.angleDeg !== undefined ? { angleDeg: entry.angleDeg } : {}),
+    ...(entry.angleDeg !== undefined
+      ? { angleDeg: entry.angleDeg, arm1AngleDeg: 0, arm2AngleDeg: entry.angleDeg }
+      : {}),
   };
 }
 

@@ -1,10 +1,7 @@
 import type { ShapeElement } from '../../core/model';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
-import {
-  getAngleRayEnd,
-  getHexagonPoints,
-  getTrianglePoints,
-} from './shapeDefaults';
+import { buildAngleArcSvgPath, computeAngleGeometry } from './angleGeometry';
+import { getHexagonPoints, getTrianglePoints } from './shapeDefaults';
 
 export interface ShapeSvgThumbnailProps {
   element: ShapeElement;
@@ -53,12 +50,13 @@ export function ShapeSvgThumbnail({
         <polygon points={toPairs(getHexagonPoints(w, h))} fill="none" stroke={color} strokeWidth={sw} strokeLinejoin="round" />
       ) : null}
       {element.shape === 'angle' ? (() => {
-        const vertex = { x: 24, y: h - 24 };
-        const end = getAngleRayEnd(vertex, Math.min(w - 40, h - 10) * 1.15, element.angleDeg ?? 45);
+        const g = computeAngleGeometry(element);
+        const arcPath = buildAngleArcSvgPath(g);
         return (
           <>
-            <line x1={vertex.x} y1={vertex.y} x2={w - 8} y2={vertex.y} stroke={color} strokeWidth={sw} strokeLinecap="round" />
-            <line x1={vertex.x} y1={vertex.y} x2={end.x} y2={Math.max(8, end.y)} stroke={color} strokeWidth={sw} strokeLinecap="round" />
+            <line x1={g.vertex.x} y1={g.vertex.y} x2={g.arm1End.x} y2={g.arm1End.y} stroke={color} strokeWidth={sw} strokeLinecap="round" />
+            <line x1={g.vertex.x} y1={g.vertex.y} x2={g.arm2End.x} y2={g.arm2End.y} stroke={color} strokeWidth={sw} strokeLinecap="round" />
+            {arcPath ? <path d={arcPath} fill="none" stroke={color} strokeWidth={Math.max(4, sw * 0.6)} /> : null}
           </>
         );
       })() : null}

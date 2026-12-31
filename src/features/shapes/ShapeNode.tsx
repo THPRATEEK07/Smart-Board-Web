@@ -2,11 +2,8 @@ import { memo } from 'react';
 import { Arc, Arrow, Ellipse, Group, Line, Rect, Text } from 'react-konva';
 import type { ShapeElement } from '../../core/model';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
-import {
-  getAngleRayEnd,
-  getHexagonPoints,
-  getTrianglePoints,
-} from './shapeDefaults';
+import { computeAngleGeometry } from './angleGeometry';
+import { getHexagonPoints, getTrianglePoints } from './shapeDefaults';
 
 export interface ShapeNodeProps {
   element: ShapeElement;
@@ -103,42 +100,45 @@ export const ShapeNode = memo(function ShapeNode({
       ) : null}
 
       {element.shape === 'angle' ? (() => {
-        const deg = element.angleDeg ?? 45;
-        const vertex = { x: 24, y: h - 24 };
-        const rayLen = Math.min(w - 40, h - 10) * 1.15;
-        const end = getAngleRayEnd(vertex, Math.min(rayLen, w - 36), deg);
-        const arcRadius = Math.min(72, Math.max(36, Math.min(w, h) * 0.34));
+        const g = computeAngleGeometry(element);
         return (
           <>
             <Line
-              points={[vertex.x, vertex.y, w - 8, vertex.y]}
+              points={[g.vertex.x, g.vertex.y, g.arm1End.x, g.arm1End.y]}
               stroke={color}
               strokeWidth={sw}
               lineCap="round"
               listening={false}
             />
             <Line
-              points={[vertex.x, vertex.y, end.x, Math.max(8, end.y)]}
+              points={[g.vertex.x, g.vertex.y, g.arm2End.x, g.arm2End.y]}
               stroke={color}
               strokeWidth={sw}
               lineCap="round"
               listening={false}
             />
-            <Arc
-              x={vertex.x}
-              y={vertex.y}
-              innerRadius={arcRadius}
-              outerRadius={arcRadius}
-              angle={deg}
-              rotation={-deg}
-              stroke={color}
-              strokeWidth={Math.max(3, sw * 0.55)}
-              listening={false}
-            />
+            {g.sweepDeg > 0.5 ? (
+              <Arc
+                x={g.vertex.x}
+                y={g.vertex.y}
+                innerRadius={g.arcRadius}
+                outerRadius={g.arcRadius}
+                angle={g.sweepDeg}
+                rotation={-g.arm2Deg}
+                stroke={color}
+                strokeWidth={Math.max(3, sw * 0.55)}
+                listening={false}
+              />
+            ) : null}
             <Text
-              x={vertex.x + arcRadius + 10}
-              y={vertex.y - 34}
-              text={`${Math.round(deg)}°`}
+              x={g.labelPos.x}
+              y={g.labelPos.y}
+              offsetX={34}
+              offsetY={16}
+              width={68}
+              align="center"
+              rotation={-element.rotation}
+              text={`${Math.round(g.sweepDeg)}°`}
               fontSize={28}
               fontStyle="bold"
               fontFamily="Atkinson Hyperlegible, sans-serif"

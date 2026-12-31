@@ -47,7 +47,9 @@ export const shapeSchema = baseElementSchema.extend({
   height: z.number().finite().positive().max(10000),
   color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
   strokeWidth: z.number().finite().positive().max(200),
-  angleDeg: z.number().finite().min(1).max(179).optional(),
+  angleDeg: z.number().finite().min(0).max(360).optional(),
+  arm1AngleDeg: z.number().finite().min(0).max(360).optional(),
+  arm2AngleDeg: z.number().finite().min(0).max(360).optional(),
 });
 
 export const imageElementSchema = baseElementSchema.extend({

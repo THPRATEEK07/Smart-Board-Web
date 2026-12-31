@@ -35,6 +35,11 @@ export function SlideBoard({
   const selectedSet = new Set(actions.selection.selectedIds);
   const selectedElements = slide.elements.filter((el) => selectedSet.has(el.id));
   const selectionBounds = getSelectionBounds(selectedElements);
+  const singleSelected = selectedElements.length === 1 ? selectedElements[0] : null;
+  const selectedAngle =
+    singleSelected && singleSelected.type === 'shape' && singleSelected.shape === 'angle'
+      ? singleSelected
+      : null;
 
   // Render images behind strokes & shapes so teachers can always write over images.
   const orderedElements = [
@@ -59,6 +64,7 @@ export function SlideBoard({
           <SelectionOverlay
             bounds={selectionBounds}
             scale={scale}
+            selectedAngle={selectedAngle}
             marqueeRect={actions.selection.marqueeRect}
             lassoPoints={actions.selection.lassoPoints}
           />

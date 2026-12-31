@@ -1,14 +1,18 @@
 import { Circle, Line, Rect } from 'react-konva';
 import type { Point2D } from '../../core/canvas/coordinates';
+import type { ShapeElement } from '../../core/model';
+import { computeAngleGeometry } from '../shapes/angleGeometry';
 import {
   getCornerPositions,
   getRotateHandlePosition,
+  transformLocalToWorld,
   type RectBox,
 } from './selectionGeometry';
 
 export interface SelectionOverlayProps {
   bounds: RectBox | null;
   scale: number;
+  selectedAngle?: ShapeElement | null;
   marqueeRect: RectBox | null;
   lassoPoints: readonly Point2D[];
 }
@@ -18,6 +22,7 @@ const ACCENT = '#1D5CD7';
 export function SelectionOverlay({
   bounds,
   scale,
+  selectedAngle,
   marqueeRect,
   lassoPoints,
 }: SelectionOverlayProps) {
@@ -86,6 +91,37 @@ export function SelectionOverlay({
               listening={false}
             />
           ))}
+
+          {/* Draggable angle arm handles (when a single angle shape is selected) */}
+          {selectedAngle
+            ? (() => {
+                const g = computeAngleGeometry(selectedAngle);
+                const h1 = transformLocalToWorld(g.arm1End, selectedAngle);
+                const h2 = transformLocalToWorld(g.arm2End, selectedAngle);
+                return (
+                  <>
+                    <Circle
+                      x={h1.x}
+                      y={h1.y}
+                      radius={handleRadius * 1.15}
+                      fill="#E8F0FE"
+                      stroke={ACCENT}
+                      strokeWidth={strokeW * 1.25}
+                      listening={false}
+                    />
+                    <Circle
+                      x={h2.x}
+                      y={h2.y}
+                      radius={handleRadius * 1.15}
+                      fill="#E8F0FE"
+                      stroke={ACCENT}
+                      strokeWidth={strokeW * 1.25}
+                      listening={false}
+                    />
+                  </>
+                );
+              })()
+            : null}
         </>
       ) : null}
 

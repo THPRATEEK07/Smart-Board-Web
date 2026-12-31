@@ -9,8 +9,14 @@ import {
   commitSlideElementsChange,
   recordElementsSnapshotEntry,
 } from '../../core/history/historyStore';
-import type { BoardElement } from '../../core/model';
+import type { BoardElement, ShapeElement } from '../../core/model';
 import { useDocumentStore, useToolStore, useViewportStore } from '../../core/store';
+import {
+  computeAngleGeometry,
+  getAngleArms,
+  localPointToAngleDeg,
+  normalizeDeg,
+} from '../shapes/angleGeometry';
 import { cloneElementsWithOffset, useClipboardStore } from './clipboardStore';
 import {
   angleBetweenDeg,
@@ -25,6 +31,8 @@ import {
   normalizeRect,
   rotateElementAroundCenter,
   scaleElementAroundAnchor,
+  transformLocalToWorld,
+  transformWorldToLocal,
   type CornerHandle,
   type RectBox,
 } from './selectionGeometry';
@@ -44,6 +52,12 @@ type DragMode =
       kind: 'rotate';
       center: Point2D;
       startAngle: number;
+      before: BoardElement[];
+    }
+  | {
+      kind: 'angle-arm';
+      elementId: string;
+      arm: 1 | 2;
       before: BoardElement[];
     };
 
@@ -103,6 +117,35 @@ export function useSelectionController({
       pointerIdRef.current = event.pointerId;
 
       if (!readOnly && bounds) {
+        // 0. Draggable angle arms when a single angle shape is selected
+        if (selectedElements.length === 1) {
+          const single = selectedElements[0];
+          if (single && single.type === 'shape' && single.shape === 'angle') {
+            const g = computeAngleGeometry(single);
+            const h1 = transformLocalToWorld(g.arm1End, single);
+            const h2 = transformLocalToWorld(g.arm2End, single);
+            const armHit = 20 / safeScale;
+            if (Math.hypot(point.x - h2.x, point.y - h2.y) <= armHit) {
+              dragRef.current = {
+                kind: 'angle-arm',
+                elementId: single.id,
+                arm: 2,
+                before: slide.elements,
+              };
+              return;
+            }
+            if (Math.hypot(point.x - h1.x, point.y - h1.y) <= armHit) {
+              dragRef.current = {
+                kind: 'angle-arm',
+                elementId: single.id,
+                arm: 1,
+                before: slide.elements,
+              };
+              return;
+            }
+          }
+        }
+
         // 1. Rotate handle (checked first, well above top edge)
         const rotPos = getRotateHandlePosition(bounds, rotateOffset);
         if (Math.hypot(point.x - rotPos.x, point.y - rotPos.y) <= handleHitRadius) {
@@ -236,6 +279,30 @@ export function useSelectionController({
             ? rotateElementAroundCenter(el, drag.center, deltaDeg)
             : el,
         );
+        useDocumentStore.getState().replaceSlideElements(slideId, next);
+      } else if (drag.kind === 'angle-arm') {
+        const next = drag.before.map((el) => {
+          if (
+            el.id !== drag.elementId ||
+            el.type !== 'shape' ||
+            el.shape !== 'angle'
+          ) {
+            return el;
+          }
+          const shapeEl: ShapeElement = el;
+          const local = transformWorldToLocal(point, shapeEl);
+          const g = computeAngleGeometry(shapeEl);
+          const deg = Math.round(localPointToAngleDeg(g.vertex, local));
+          const arms = getAngleArms(shapeEl);
+          const arm1AngleDeg = drag.arm === 1 ? deg : arms.arm1Deg;
+          const arm2AngleDeg = drag.arm === 2 ? deg : arms.arm2Deg;
+          return {
+            ...shapeEl,
+            arm1AngleDeg,
+            arm2AngleDeg,
+            angleDeg: normalizeDeg(arm2AngleDeg - arm1AngleDeg),
+          };
+        });
         useDocumentStore.getState().replaceSlideElements(slideId, next);
       }
     },

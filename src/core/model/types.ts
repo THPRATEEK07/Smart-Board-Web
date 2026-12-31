@@ -57,7 +57,12 @@ export interface ShapeElement extends BaseElement {
   height: number;
   color: string;
   strokeWidth: number;
+  /** Angle sweep in degrees [0..360] (used by `angle`). */
   angleDeg?: number;
+  /** Direction of Arm 1 in math CCW degrees [0..360). Defaults to 0. */
+  arm1AngleDeg?: number;
+  /** Direction of Arm 2 in math CCW degrees [0..360). Defaults to angleDeg ?? 45. */
+  arm2AngleDeg?: number;
 }
 
 export interface BoardImageElement extends BaseElement {

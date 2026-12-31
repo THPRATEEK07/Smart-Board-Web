@@ -89,6 +89,12 @@
   }
 }
 
+/* Optional large button size preference (Decision #15 / P7.2) */
+:root[data-button-size='large'] {
+  --sb-touch-min: 3.5rem;
+  --sb-text-base: 1.125rem;
+}
+
 @theme {
   --color-canvas-surround: var(--sb-canvas-surround);
   --color-surface: var(--sb-surface);

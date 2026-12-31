@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { screenToSlide } from '../core/canvas/coordinates';
 import { commitSlideElementsChange, redoCurrentSlide, undoCurrentSlide } from '../core/history/historyStore';
 import type { BoardImageElement, TextElement } from '../core/model';
@@ -6,6 +6,9 @@ import { saveImageAsset } from '../core/persistence/assets';
 import { readBackupFile } from '../core/persistence/backup';
 import { useAutosave } from '../core/persistence/useAutosave';
 import { useDocumentStore, useToolStore, useViewportStore, type DeletedSlideInfo } from '../core/store';
+import { HelpDialog } from '../features/help/HelpDialog';
+import { PwaUpdateBanner } from '../features/help/PwaUpdateBanner';
+import { WelcomeTip } from '../features/help/WelcomeTip';
 import { useImageDropAndPaste } from '../features/images/useImageDropAndPaste';
 import { ExportDialog } from '../features/export/ExportDialog';
 import { importPdfToSlides, type PdfImportProgress } from '../features/pdf/pdfImporter';
@@ -56,7 +59,24 @@ export function App() {
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [mathsOpen, setMathsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [buttonSize, setButtonSize] = useState<'normal' | 'large'>(() => {
+    try {
+      return window.localStorage.getItem('sb_button_size') === 'large' ? 'large' : 'normal';
+    } catch {
+      return 'normal';
+    }
+  });
   const [pdfProgress, setPdfProgress] = useState<PdfImportProgress | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.buttonSize = buttonSize;
+    try {
+      window.localStorage.setItem('sb_button_size', buttonSize);
+    } catch {
+      // Ignore restricted storage
+    }
+  }, [buttonSize]);
   const pdfAbortRef = useRef<AbortController | null>(null);
   const [deletedInfo, setDeletedInfo] = useState<DeletedSlideInfo | null>(null);
   const [notice, setNotice] = useState<NoticeState | null>(null);
@@ -275,6 +295,7 @@ export function App() {
           onOpenProjects={() => setProjectsOpen(true)}
           onOpenMaths={() => setMathsOpen(true)}
           onOpenExport={() => setExportOpen(true)}
+          onOpenHelp={() => setHelpOpen(true)}
           onOpenPages={() => setPagesSheetOpen(true)}
           onOpenOptions={() => setOptionsSheetOpen(true)}
           onEnterPresent={() => {
@@ -376,6 +397,12 @@ export function App() {
             setOptionsSheetOpen(false);
             setExportOpen(true);
           }}
+          onOpenHelp={() => {
+            setOptionsSheetOpen(false);
+            setHelpOpen(true);
+          }}
+          buttonSize={buttonSize}
+          onChangeButtonSize={setButtonSize}
           onSaveCopy={() => void autosave.downloadBackup()}
           onOpenCopyFile={(file) => void handleOpenCopyFile(file)}
           onAddImageFile={(file) => void handleImageFile(file)}
@@ -450,6 +477,12 @@ export function App() {
           </div>
         </Dialog>
       ) : null}
+
+      <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
+
+      {!presentation.isPresenting ? <WelcomeTip /> : null}
+
+      <PwaUpdateBanner />
 
       <AppNotifications
         deletedInfo={deletedInfo}

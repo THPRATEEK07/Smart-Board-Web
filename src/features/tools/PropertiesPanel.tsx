@@ -23,6 +23,9 @@ export interface PropertiesPanelProps {
   onOpenProjects?: () => void;
   onOpenMaths?: () => void;
   onOpenExport?: () => void;
+  onOpenHelp?: () => void;
+  buttonSize?: 'normal' | 'large';
+  onChangeButtonSize?: (size: 'normal' | 'large') => void;
   onSaveCopy?: () => void;
   onOpenCopyFile?: (file: File) => void;
   onAddImageFile?: (file: File) => void;
@@ -37,6 +40,9 @@ export function PropertiesPanel({
   onOpenProjects,
   onOpenMaths,
   onOpenExport,
+  onOpenHelp,
+  buttonSize = 'normal',
+  onChangeButtonSize,
   onSaveCopy,
   onOpenCopyFile,
   onAddImageFile,
@@ -409,6 +415,36 @@ export function PropertiesPanel({
       {onOpenExport ? (
         <Button variant="secondary" onClick={onOpenExport} className="w-full">
           <span>Export PDF / PNG</span>
+        </Button>
+      ) : null}
+
+      {onChangeButtonSize ? (
+        <section aria-label="Button size" className="border-t border-border pt-4">
+          <h2 className="m-0 mb-2 text-base font-bold text-ink">Button size</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {(['normal', 'large'] as const).map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                aria-pressed={buttonSize === sz}
+                onClick={() => onChangeButtonSize(sz)}
+                className={cn(
+                  'min-h-12 cursor-pointer rounded-md border-2 px-3 text-sm font-bold capitalize',
+                  buttonSize === sz
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-border bg-surface text-ink hover:bg-surface-hover',
+                )}
+              >
+                {sz}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {onOpenHelp ? (
+        <Button variant="secondary" onClick={onOpenHelp} className="w-full">
+          <span>Help &amp; shortcuts</span>
         </Button>
       ) : null}
 

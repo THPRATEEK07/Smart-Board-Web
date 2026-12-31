@@ -8,7 +8,15 @@ test('renders the right layout mode with no console errors', async ({ page }, te
   page.on('pageerror', (error) => errors.push(error.message));
 
   await page.goto('/');
-  await expect(page.getByLabel('Board name')).toHaveValue('Untitled lesson');
+
+  if (testInfo.project.name === 'phone') {
+    await expect(page.getByRole('button', { name: 'Pages' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Redo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Options' })).toBeVisible();
+  } else {
+    await expect(page.getByLabel('Board name')).toHaveValue('Untitled lesson');
+  }
 
   const root = page.locator('[data-layout]');
   await expect(root).toHaveAttribute('data-layout', testInfo.project.name);

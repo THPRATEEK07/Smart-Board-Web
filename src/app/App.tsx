@@ -10,13 +10,19 @@ import {
   undoCurrentSlide,
 } from '../core/history/historyStore';
 import { assertNever, type BoardElement, type Stroke } from '../core/model';
-import { useDocumentStore, useToolStore } from '../core/store';
+import {
+  useDocumentStore,
+  useToolStore,
+  type DeletedSlideInfo,
+} from '../core/store';
+import { PagesSidebar } from '../features/slides/PagesSidebar';
 import { PropertiesPanel } from '../features/tools/PropertiesPanel';
 import { ToolRail } from '../features/tools/ToolRail';
 import { UndoRedoButtons } from '../features/tools/UndoRedoButtons';
 import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
 import { useLayoutMode } from '../shared/hooks/useLayoutMode';
 import { DEFAULT_BACKGROUND_COLOR } from '../shared/tokens/palette';
+import { Toast } from '../shared/ui';
 import { AppShell } from './AppShell';
 import { ProjectTitleInput } from './ProjectTitleInput';
 
@@ -24,8 +30,13 @@ export function App() {
   const layout = useLayoutMode();
   const activeSlideId = useDocumentStore((state) => state.activeSlideId);
   const activeSlide = useDocumentStore((state) => state.slidesById[activeSlideId]);
+  const deleteSlide = useDocumentStore((state) => state.deleteSlide);
+  const restoreDeletedSlide = useDocumentStore((state) => state.restoreDeletedSlide);
   const setActiveTool = useToolStore((state) => state.setActiveTool);
+
   const [resetSignal, setResetSignal] = useState(0);
+  const [pagesSheetOpen, setPagesSheetOpen] = useState(false);
+  const [deletedInfo, setDeletedInfo] = useState<DeletedSlideInfo | null>(null);
 
   // Batch multiple erased strokes in a single drag into one undo step.
   const eraseSnapshotRef = useRef<{ slideId: string; before: BoardElement[] } | null>(
@@ -70,6 +81,25 @@ export function App() {
     recordElementsSnapshotEntry(snap.slideId, snap.before, after);
   }, []);
 
+  const handleDeleteSlide = useCallback(
+    (slideId: string) => {
+      const removed = deleteSlide(slideId);
+      if (removed) {
+        setDeletedInfo(removed);
+        if (layout !== 'desktop') {
+          setPagesSheetOpen(false);
+        }
+      }
+    },
+    [deleteSlide, layout],
+  );
+
+  const handleUndoDeleteSlide = useCallback(() => {
+    if (!deletedInfo) return;
+    restoreDeletedSlide(deletedInfo);
+    setDeletedInfo(null);
+  }, [deletedInfo, restoreDeletedSlide]);
+
   const drawing = useLiveDrawing({
     backgroundColor: activeSlide?.background.color ?? DEFAULT_BACKGROUND_COLOR,
     onCommitStroke: handleCommitStroke,
@@ -92,49 +122,73 @@ export function App() {
   }
 
   return (
-    <AppShell
-      key={resetSignal}
-      layout={layout}
-      topBarLeft={
-        <div className="flex min-w-0 items-center gap-2">
-          <ProjectTitleInput compact={layout === 'phone'} />
-          <UndoRedoButtons slideId={activeSlideId} compact={layout === 'phone'} />
-        </div>
-      }
-      toolbar={<ToolRail orientation={layout === 'phone' ? 'horizontal' : 'vertical'} />}
-      propertiesPanel={
-        <PropertiesPanel
-          slideId={activeSlideId}
-          backgroundColor={activeSlide.background.color}
-          elementCount={activeSlide.elements.length}
+    <>
+      <AppShell
+        key={resetSignal}
+        layout={layout}
+        pagesSheetOpen={pagesSheetOpen}
+        onPagesSheetOpenChange={setPagesSheetOpen}
+        topBarLeft={
+          <div className="flex min-w-0 items-center gap-2">
+            {layout !== 'phone' ? <ProjectTitleInput /> : null}
+            <UndoRedoButtons slideId={activeSlideId} compact={layout === 'phone'} />
+          </div>
+        }
+        pagesPanel={
+          <PagesSidebar
+            onSelectSlide={() => {
+              if (layout !== 'desktop') setPagesSheetOpen(false);
+            }}
+            onDeleteSlide={handleDeleteSlide}
+          />
+        }
+        toolbar={<ToolRail orientation={layout === 'phone' ? 'horizontal' : 'vertical'} />}
+        propertiesPanel={
+          <PropertiesPanel
+            slideId={activeSlideId}
+            backgroundColor={activeSlide.background.color}
+            elementCount={activeSlide.elements.length}
+          />
+        }
+        board={
+          <BoardStage
+            slide={activeSlide}
+            compact={layout === 'phone'}
+            onResetPanels={() => {
+              setPagesSheetOpen(false);
+              setResetSignal((count) => count + 1);
+            }}
+            liveLayerRef={drawing.liveLayerRef}
+            onStagePointerDown={drawing.handlePointerDown}
+            onStagePointerMove={drawing.handlePointerMove}
+            onStagePointerUp={drawing.handlePointerUp}
+            onStagePointerCancel={drawing.handlePointerCancel}
+            committedChildren={activeSlide.elements.map((element) => {
+              switch (element.type) {
+                case 'stroke':
+                  return (
+                    <StrokeShape
+                      key={element.id}
+                      stroke={element}
+                      backgroundColor={activeSlide.background.color}
+                    />
+                  );
+                default:
+                  return assertNever(element.type);
+              }
+            })}
+          />
+        }
+      />
+
+      {deletedInfo ? (
+        <Toast
+          message="Page deleted."
+          actionLabel="Undo"
+          onAction={handleUndoDeleteSlide}
+          onDismiss={() => setDeletedInfo(null)}
         />
-      }
-      board={
-        <BoardStage
-          slide={activeSlide}
-          compact={layout === 'phone'}
-          onResetPanels={() => setResetSignal((count) => count + 1)}
-          liveLayerRef={drawing.liveLayerRef}
-          onStagePointerDown={drawing.handlePointerDown}
-          onStagePointerMove={drawing.handlePointerMove}
-          onStagePointerUp={drawing.handlePointerUp}
-          onStagePointerCancel={drawing.handlePointerCancel}
-          committedChildren={activeSlide.elements.map((element) => {
-            switch (element.type) {
-              case 'stroke':
-                return (
-                  <StrokeShape
-                    key={element.id}
-                    stroke={element}
-                    backgroundColor={activeSlide.background.color}
-                  />
-                );
-              default:
-                return assertNever(element.type);
-            }
-          })}
-        />
-      }
-    />
+      ) : null}
+    </>
   );
 }

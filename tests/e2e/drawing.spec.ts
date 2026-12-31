@@ -10,10 +10,9 @@ test('draws a visible stroke on the board with the Pen tool', async ({ page }) =
   await page.goto('/');
   const stage = page.getByTestId('board-stage-container');
   await expect(stage).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Pen' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Pen', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
 
   const box = await stage.boundingBox();
   expect(box).not.toBeNull();

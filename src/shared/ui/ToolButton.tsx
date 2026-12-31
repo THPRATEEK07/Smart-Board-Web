@@ -38,7 +38,10 @@ export function ToolButton({
       )}
       {...props}
     >
-      <span aria-hidden="true" className="inline-flex h-5 w-5 items-center justify-center">
+      <span
+        aria-hidden="true"
+        className="inline-flex h-5 w-5 items-center justify-center"
+      >
         {icon}
       </span>
       <span>{label}</span>

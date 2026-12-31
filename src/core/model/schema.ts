@@ -1,0 +1,95 @@
+import { z } from 'zod';
+import { SCHEMA_VERSION, type ProjectDocument } from './types';
+
+export const strokePointSchema = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  pressure: z.number().finite().min(0).max(1),
+  tiltX: z.number().finite().min(-90).max(90).optional(),
+  tiltY: z.number().finite().min(-90).max(90).optional(),
+});
+
+export const baseElementSchema = z.object({
+  id: z.string().min(1),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  rotation: z.number().finite(),
+  scaleX: z.number().finite().positive(),
+  scaleY: z.number().finite().positive(),
+  opacity: z.number().finite().min(0).max(1),
+  locked: z.boolean().optional(),
+});
+
+export const strokeSchema = baseElementSchema.extend({
+  type: z.literal('stroke'),
+  tool: z.literal('pen'),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
+  width: z.number().finite().positive().max(400),
+  points: z.array(strokePointSchema).min(1),
+});
+
+/**
+ * Discriminated union schema matching BoardElement.
+ * Note: Zod v4 requires at least one branch; expand when new element types land.
+ */
+export const boardElementSchema = z.discriminatedUnion('type', [strokeSchema]);
+
+export const backgroundSchema = z.object({
+  type: z.literal('solid'),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
+});
+
+export const slideSchema = z.object({
+  id: z.string().min(1),
+  width: z.number().finite().positive(),
+  height: z.number().finite().positive(),
+  background: backgroundSchema,
+  elements: z.array(boardElementSchema),
+});
+
+export const projectSchema = z.object({
+  id: z.string().min(1),
+  schemaVersion: z.number().int().positive(),
+  name: z.string().min(1).max(200),
+  slideIds: z.array(z.string().min(1)).min(1),
+  updatedAt: z.number().finite().nonnegative(),
+});
+
+export const projectDocumentSchema = z.object({
+  project: projectSchema,
+  slides: z.array(slideSchema).min(1),
+});
+
+export type ParseResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+/**
+ * Validates and checks cross-references (every slideId exists in slides).
+ * Schema migrations will run here before validation when schemaVersion > 1.
+ */
+export function parseProjectDocument(raw: unknown): ParseResult<ProjectDocument> {
+  if (typeof raw !== 'object' || raw === null) {
+    return { ok: false, error: 'Saved data is not an object.' };
+  }
+
+  const parsed = projectDocumentSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: 'Saved data does not match the expected format.' };
+  }
+
+  if (parsed.data.project.schemaVersion > SCHEMA_VERSION) {
+    return {
+      ok: false,
+      error: 'This file was made by a newer version of the app.',
+    };
+  }
+
+  const slideIdSet = new Set(parsed.data.slides.map((slide) => slide.id));
+  const allReferencedExist = parsed.data.project.slideIds.every((id) =>
+    slideIdSet.has(id),
+  );
+  if (!allReferencedExist) {
+    return { ok: false, error: 'Some pages referenced by this project are missing.' };
+  }
+
+  return { ok: true, data: parsed.data };
+}

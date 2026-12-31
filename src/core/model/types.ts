@@ -1,0 +1,105 @@
+import { DEFAULT_BACKGROUND_COLOR } from '../../shared/tokens/palette';
+import { createId } from '../../shared/utils/id';
+
+export const SCHEMA_VERSION = 1;
+export const DEFAULT_SLIDE_WIDTH = 1920;
+export const DEFAULT_SLIDE_HEIGHT = 1080;
+
+/**
+ * Single tolerance constant (in slide units) used for light stroke simplification.
+ * Kept small so points and pressure remain accurate for the future partial eraser.
+ */
+export const STROKE_SIMPLIFICATION_TOLERANCE = 0.75;
+
+export interface StrokePoint {
+  x: number;
+  y: number;
+  pressure: number;
+  tiltX?: number;
+  tiltY?: number;
+}
+
+export type StrokeTool = 'pen';
+
+export interface BaseElement {
+  id: string;
+  x: number;
+  y: number;
+  rotation: number;
+  scaleX: number;
+  scaleY: number;
+  opacity: number;
+  locked?: boolean;
+}
+
+export interface Stroke extends BaseElement {
+  type: 'stroke';
+  tool: StrokeTool;
+  color: string;
+  width: number;
+  points: StrokePoint[];
+}
+
+/**
+ * Discriminated union of board elements.
+ * Additional types (Shape, TextBox, Graph, Equation, Group) are added in their
+ * respective phases, with schema migrations when needed.
+ */
+export type BoardElement = Stroke;
+
+export interface Background {
+  type: 'solid';
+  color: string;
+}
+
+export interface Slide {
+  id: string;
+  width: number;
+  height: number;
+  background: Background;
+  elements: BoardElement[];
+}
+
+export interface Project {
+  id: string;
+  schemaVersion: number;
+  name: string;
+  slideIds: string[];
+  updatedAt: number;
+}
+
+export interface ProjectDocument {
+  project: Project;
+  slides: Slide[];
+}
+
+export function assertNever(value: never): never {
+  throw new Error(`Unhandled board element type: ${JSON.stringify(value)}`);
+}
+
+export function createBlankSlide(overrides?: Partial<Omit<Slide, 'id'>>): Slide {
+  return {
+    id: createId(),
+    width: overrides?.width ?? DEFAULT_SLIDE_WIDTH,
+    height: overrides?.height ?? DEFAULT_SLIDE_HEIGHT,
+    background: overrides?.background ?? {
+      type: 'solid',
+      color: DEFAULT_BACKGROUND_COLOR,
+    },
+    elements: overrides?.elements ?? [],
+  };
+}
+
+export function createDefaultProject(name = 'Untitled lesson'): ProjectDocument {
+  const firstSlide = createBlankSlide();
+  return {
+    project: {
+      id: createId(),
+      schemaVersion: SCHEMA_VERSION,
+      name,
+      slideIds: [firstSlide.id],
+      updatedAt: Date.now(),
+    },
+    slides: [firstSlide],
+  };
+}

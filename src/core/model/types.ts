@@ -119,6 +119,13 @@ export interface BoardImageElement extends BaseElement {
   alt?: string;
   /** Optional non-destructive crop in normalized [0..1] original image coordinates. */
   crop?: ImageCrop;
+  /** Preserved original image asset ID before background removal (for "Use original"). */
+  originalAssetId?: string;
+  /** Optional attribution metadata for images inserted from search. */
+  credit?: string;
+  sourceUrl?: string;
+  author?: string;
+  license?: string;
 }
 
 export type TextFontId =

@@ -1,4 +1,4 @@
-import { Calculator, Download, FolderOpen, HelpCircle, Menu, Play } from 'lucide-react';
+import { Calculator, Download, FolderOpen, HelpCircle, Menu, Play, Search } from 'lucide-react';
 import { SaveStatusIndicator } from '../core/persistence/SaveStatus';
 import type { SaveStatus } from '../core/persistence/useAutosave';
 import { UndoRedoButtons } from '../features/tools/UndoRedoButtons';
@@ -12,6 +12,7 @@ export interface TopBarProps {
   saveStatus: SaveStatus;
   onDownloadBackup: () => void;
   onOpenProjects?: () => void;
+  onOpenSearch?: () => void;
   onOpenMaths?: () => void;
   onOpenExport?: () => void;
   onOpenHelp?: () => void;
@@ -27,6 +28,7 @@ export function TopBar({
   saveStatus,
   onDownloadBackup,
   onOpenProjects,
+  onOpenSearch,
   onOpenMaths,
   onOpenExport,
   onOpenHelp,
@@ -88,6 +90,18 @@ export function TopBar({
           compact={isPhone}
           onDownloadBackup={onDownloadBackup}
         />
+        {!isPhone && onOpenSearch ? (
+          <Button
+            variant="ghost"
+            aria-label="Search"
+            data-testid="topbar-search-btn"
+            onClick={onOpenSearch}
+            className="px-2.5"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+            <span>Search</span>
+          </Button>
+        ) : null}
         {!isPhone && onOpenMaths ? (
           <Button
             variant="ghost"

@@ -28,8 +28,8 @@ const TIPS = [
     text: 'Select items and open Arrange to Group/Ungroup, Lock/Unlock (protects against accidental erasing), or change Front/Back order.',
   },
   {
-    title: 'Pages, PDFs & offline safety',
-    text: 'Everything saves automatically on this device. Open Pages to insert, duplicate, drag to reorder, or import a PDF to write over. Use Export for PNG or PDF (with Hindi/Devanagari support), and Save a copy in Options for backups.',
+    title: 'Pages, PDFs & privacy',
+    text: 'Everything saves automatically on this device. Open Pages to insert, duplicate, drag to reorder, or import a PDF to write over. When you use Search, only the words you search are sent to Wikimedia Commons, Openverse, or Wikipedia; images you add are saved locally so they work offline and in exports.',
   },
 ] as const;
 

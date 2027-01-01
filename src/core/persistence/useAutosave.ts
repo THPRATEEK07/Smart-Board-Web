@@ -233,7 +233,10 @@ export function useAutosave() {
     const assetIds: string[] = [];
     for (const slide of slides) {
       for (const el of slide.elements) {
-        if (el.type === 'image') assetIds.push(el.assetId);
+        if (el.type === 'image') {
+          assetIds.push(el.assetId);
+          if (el.originalAssetId) assetIds.push(el.originalAssetId);
+        }
       }
     }
     const assets = assetIds.length > 0 ? await exportAssetsForIds(assetIds) : [];

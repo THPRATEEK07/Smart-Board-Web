@@ -10,11 +10,15 @@ import {
   MonitorPlay,
   Plus,
   Redo2,
+  Search,
   Trash2,
   Undo2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ImageCropModal } from '../features/images/ImageCropModal';
+import { processImageFile } from '../features/images/imageProcessor';
+import { SearchPanel, type InsertedImageMeta } from '../features/search/SearchPanel';
+import { saveImageAsset } from '../core/persistence/assets';
 import { Button, Dialog } from '../shared/ui';
 import { cn } from '../shared/utils/cn';
 import { createId } from '../shared/utils/id';
@@ -74,6 +78,7 @@ export function SlideMakerApp() {
   const [previewPartOffset, setPreviewPartOffset] = useState(0);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [openBoardModal, setOpenBoardModal] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [myDecksOpen, setMyDecksOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -319,6 +324,87 @@ export function SlideMakerApp() {
     setSaveState('saved');
   };
 
+  const handleInsertMakerSearchImage = async (file: File, meta: InsertedImageMeta) => {
+    if (!activeSlide) return;
+    const processed = await processImageFile(file);
+    if (!processed.ok) return;
+    const assetId = await saveImageAsset(processed.data.blob, processed.data.mimeType);
+    const creditLabel = meta.credit ? ` (${meta.credit})` : '';
+    if (activeSlide.layout === 'image-text' || step === 3) {
+      const extras = activeSlide.extras ?? {
+        logo: null,
+        showPageNumbers: false,
+        footerText: '',
+        items: [],
+      };
+      updateActiveSlide({
+        layout: 'image-text',
+        image: {
+          assetId,
+          width: processed.data.width,
+          height: processed.data.height,
+          alt: `${meta.alt}${creditLabel}`.slice(0, 200),
+        },
+        ...(meta.credit && !extras.footerText.trim()
+          ? { extras: { ...extras, footerText: `Credit: ${meta.credit}` } }
+          : {}),
+      });
+    } else {
+      const extras = activeSlide.extras ?? {
+        logo: null,
+        showPageNumbers: false,
+        footerText: '',
+        items: [],
+      };
+      updateActiveSlide({
+        extras: {
+          ...extras,
+          items: [
+            ...extras.items,
+            {
+              id: createId(),
+              kind: 'image',
+              assetId,
+              width: processed.data.width,
+              height: processed.data.height,
+              alt: `${meta.alt}${creditLabel}`.slice(0, 200),
+            },
+          ],
+          footerText: extras.footerText.trim() || meta.credit,
+        },
+      });
+    }
+  };
+
+  const handleInsertMakerArticleText = (text: string, credit: string) => {
+    if (!activeSlide) return;
+    const full = credit ? `${text}\n\n— ${credit}` : text;
+    if (activeSlide.layout === 'points') {
+      const lines = text
+        .split(/(?<=[.!?।])\s+|\n+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 6);
+      updateActiveSlide({
+        points: [...activeSlide.points.filter((p) => p.trim()), ...lines],
+        extras: {
+          logo: activeSlide.extras?.logo ?? null,
+          showPageNumbers: activeSlide.extras?.showPageNumbers ?? false,
+          footerText: activeSlide.extras?.footerText.trim() || credit,
+          items: activeSlide.extras?.items ?? [],
+        },
+      });
+    } else {
+      updateActiveSlide({
+        layout: 'paragraph',
+        paragraph: activeSlide.paragraph.trim()
+          ? `${activeSlide.paragraph.trim()}\n\n${full}`
+          : full,
+      });
+      setStep(3);
+    }
+  };
+
   const runExport = async (kind: 'png' | 'pdf' | 'pptx') => {
     setExportBusy(kind);
     setExportError(null);
@@ -388,6 +474,15 @@ export function SlideMakerApp() {
             >
               <Redo2 className="h-4 w-4" aria-hidden="true" />
             </button>
+            <Button
+              variant="secondary"
+              data-testid="maker-search-btn"
+              onClick={() => setSearchOpen(true)}
+              className="min-h-10 px-3 text-sm"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Search</span>
+            </Button>
             <Button
               variant="secondary"
               data-testid="my-presentations-btn"
@@ -634,6 +729,7 @@ export function SlideMakerApp() {
                   slide={activeSlide}
                   onUpdate={updateActiveSlide}
                   onApplyTextStyleToAll={applyTextStyleToAll}
+                  onOpenSearch={() => setSearchOpen(true)}
                   onOpenCropImage={
                     activeSlide.image
                       ? () =>
@@ -707,6 +803,13 @@ export function SlideMakerApp() {
         onOpenChange={setOpenBoardModal}
         deckTitle={deck.title}
         resolvedSlides={resolvedAll}
+      />
+
+      <SearchPanel
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        onInsertImage={handleInsertMakerSearchImage}
+        onInsertArticleText={handleInsertMakerArticleText}
       />
 
       <MyPresentationsDialog

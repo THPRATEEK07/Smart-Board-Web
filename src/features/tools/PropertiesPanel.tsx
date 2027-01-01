@@ -21,6 +21,7 @@ export interface PropertiesPanelProps {
   elementCount: number;
   readOnly?: boolean;
   onOpenProjects?: () => void;
+  onOpenSearch?: () => void;
   onOpenMaths?: () => void;
   onOpenExport?: () => void;
   onOpenHelp?: () => void;
@@ -38,6 +39,7 @@ export function PropertiesPanel({
   elementCount,
   readOnly = false,
   onOpenProjects,
+  onOpenSearch,
   onOpenMaths,
   onOpenExport,
   onOpenHelp,
@@ -403,6 +405,17 @@ export function PropertiesPanel({
       {onOpenProjects ? (
         <Button variant="secondary" onClick={onOpenProjects} className="w-full">
           <span>Your boards</span>
+        </Button>
+      ) : null}
+
+      {onOpenSearch ? (
+        <Button
+          variant="secondary"
+          data-testid="options-search-btn"
+          onClick={onOpenSearch}
+          className="w-full"
+        >
+          <span>Search images &amp; articles</span>
         </Button>
       ) : null}
 

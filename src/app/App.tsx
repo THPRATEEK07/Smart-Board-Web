@@ -10,11 +10,13 @@ import { HelpDialog } from '../features/help/HelpDialog';
 import { PwaUpdateBanner } from '../features/help/PwaUpdateBanner';
 import { WelcomeTip } from '../features/help/WelcomeTip';
 import { useImageDropAndPaste } from '../features/images/useImageDropAndPaste';
+import { processImageFile } from '../features/images/imageProcessor';
 import { ExportDialog } from '../features/export/ExportDialog';
 import { importPdfToSlides, type PdfImportProgress } from '../features/pdf/pdfImporter';
 import { usePresentationKeys } from '../features/present/usePresentationKeys';
 import { usePresentationMode } from '../features/present/usePresentationMode';
 import { ProjectsDialog } from '../features/projects/ProjectsDialog';
+import { SearchPanel, type InsertedImageMeta } from '../features/search/SearchPanel';
 import { measureTextElementBounds } from '../features/text/measureTextBounds';
 import { PagesSidebar } from '../features/slides/PagesSidebar';
 import { FloatingControlBar } from '../features/tools/FloatingControlBar';
@@ -58,6 +60,7 @@ export function App() {
   const [pagesSheetOpen, setPagesSheetOpen] = useState(false);
   const [optionsSheetOpen, setOptionsSheetOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [mathsOpen, setMathsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -236,6 +239,80 @@ export function App() {
     [actions.selection, activeSlide, activeSlideId, readOnly],
   );
 
+  const handleInsertSearchImage = useCallback(
+    async (file: File, meta: InsertedImageMeta) => {
+      if (readOnly || !activeSlide) return;
+      const processed = await processImageFile(file);
+      if (!processed.ok) {
+        setNotice({ message: processed.error, tone: 'danger' });
+        return;
+      }
+      const assetId = await saveImageAsset(processed.data.blob, processed.data.mimeType);
+      const vp = useViewportStore.getState();
+      const center = screenToSlide(
+        { x: vp.containerWidth / 2 || 600, y: vp.containerHeight / 2 || 360 },
+        vp,
+      );
+      const maxW = Math.min(activeSlide.width * 0.55, 820);
+      const scale = Math.min(1, maxW / Math.max(1, processed.data.width));
+      const w = Math.round(processed.data.width * scale);
+      const h = Math.round(processed.data.height * scale);
+      const x = Math.max(40, Math.min(activeSlide.width - w - 40, center.x - w / 2));
+      const y = Math.max(40, Math.min(activeSlide.height - h - 76, center.y - h / 2));
+      const imgEl: BoardImageElement = {
+        id: createId(),
+        type: 'image',
+        assetId,
+        x,
+        y,
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 1,
+        width: w,
+        height: h,
+        alt: meta.alt,
+        ...(meta.credit ? { credit: meta.credit } : {}),
+        ...(meta.author ? { author: meta.author } : {}),
+        ...(meta.license ? { license: meta.license } : {}),
+        ...(meta.sourceUrl ? { sourceUrl: meta.sourceUrl } : {}),
+      };
+      commitSlideElementsChange(activeSlideId, (draft) => {
+        draft.unshift(imgEl);
+        if (meta.credit) {
+          draft.push({
+            id: createId(),
+            type: 'text',
+            text: `Credit: ${meta.credit}`,
+            x,
+            y: y + h + 10,
+            rotation: 0,
+            scaleX: 1,
+            scaleY: 1,
+            opacity: 0.85,
+            width: Math.max(240, w),
+            height: 44,
+            fontSize: 18,
+            color: useToolStore.getState().color,
+            align: 'left',
+          });
+        }
+      });
+      useToolStore.getState().setActiveTool('select');
+      actions.selection.selectOnly(imgEl.id);
+      setNotice({ message: 'Image added and saved on this device.', tone: 'success' });
+    },
+    [actions.selection, activeSlide, activeSlideId, readOnly],
+  );
+
+  const handleInsertArticleText = useCallback(
+    (text: string, credit: string) => {
+      const combined = credit ? `${text}\n\n— ${credit}` : text;
+      handleInsertMathText(combined);
+    },
+    [handleInsertMathText],
+  );
+
   const handleImageFile = useCallback(
     async (file: File) => {
       setOptionsSheetOpen(false);
@@ -310,6 +387,7 @@ export function App() {
           saveStatus={autosave.status}
           onDownloadBackup={autosave.downloadBackup}
           onOpenProjects={() => setProjectsOpen(true)}
+          onOpenSearch={() => setSearchOpen(true)}
           onOpenMaths={() => setMathsOpen(true)}
           onOpenExport={() => setExportOpen(true)}
           onOpenHelp={() => setHelpOpen(true)}
@@ -406,6 +484,10 @@ export function App() {
             setOptionsSheetOpen(false);
             setProjectsOpen(true);
           }}
+          onOpenSearch={() => {
+            setOptionsSheetOpen(false);
+            setSearchOpen(true);
+          }}
           onOpenMaths={() => {
             setOptionsSheetOpen(false);
             setMathsOpen(true);
@@ -494,6 +576,13 @@ export function App() {
           </div>
         </Dialog>
       ) : null}
+
+      <SearchPanel
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        onInsertImage={handleInsertSearchImage}
+        onInsertArticleText={handleInsertArticleText}
+      />
 
       <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
 

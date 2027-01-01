@@ -77,10 +77,14 @@ export function cloneAsNewProjectCopy(source: ProjectDocument): ProjectDocument 
         const groupPatch = nextGroup ? { groupId: nextGroup } : {};
         if (element.type === 'image') {
           const remapped = assetIdMap.get(element.assetId) ?? element.assetId;
+          const remappedOriginal = element.originalAssetId
+            ? (assetIdMap.get(element.originalAssetId) ?? element.originalAssetId)
+            : undefined;
           return {
             ...element,
             id: createId(),
             assetId: remapped,
+            ...(remappedOriginal ? { originalAssetId: remappedOriginal } : {}),
             ...groupPatch,
             ...(element.crop ? { crop: { ...element.crop } } : {}),
           };

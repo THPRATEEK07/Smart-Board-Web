@@ -7,6 +7,7 @@ import {
   List,
   ListOrdered,
   Plus,
+  Search,
   Table2,
   Trash2,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ export interface StepContentProps {
   onUpdate: (patch: Partial<MakerSlide>) => void;
   onApplyTextStyleToAll: (region: 'content', style: MakerTextStyle) => void;
   onOpenCropImage?: () => void;
+  onOpenSearch?: () => void;
 }
 
 const LAYOUT_OPTIONS: readonly {
@@ -45,6 +47,7 @@ export function StepContent({
   onUpdate,
   onApplyTextStyleToAll,
   onOpenCropImage,
+  onOpenSearch,
 }: StepContentProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
@@ -329,6 +332,12 @@ export function StepContent({
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
               <span>{uploading ? 'Adding image…' : slide.image ? 'Change image' : 'Choose image'}</span>
             </Button>
+            {onOpenSearch ? (
+              <Button variant="secondary" onClick={onOpenSearch}>
+                <Search className="h-4 w-4" aria-hidden="true" />
+                <span>Search</span>
+              </Button>
+            ) : null}
             {slide.image ? (
               <>
                 {onOpenCropImage ? (

@@ -100,6 +100,11 @@ export const imageElementSchema = baseElementSchema.extend({
   height: z.number().finite().positive().max(10000),
   alt: z.string().max(200).optional(),
   crop: imageCropSchema.optional(),
+  originalAssetId: z.string().min(1).optional(),
+  credit: z.string().max(400).optional(),
+  sourceUrl: z.string().max(1000).optional(),
+  author: z.string().max(200).optional(),
+  license: z.string().max(120).optional(),
 });
 
 export const textFontIdSchema = z.enum([

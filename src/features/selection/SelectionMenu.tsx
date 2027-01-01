@@ -12,6 +12,7 @@ import {
   Layers,
   Lock,
   Pencil,
+  Sparkles,
   Trash2,
   Type,
   Ungroup,
@@ -65,6 +66,7 @@ export interface SelectionMenuProps {
   onDuplicate: () => void;
   onDelete: () => void;
   onCrop?: () => void;
+  onRemoveBg?: () => void;
   onEditText?: () => void;
   textStyleProps?: SelectionTextStyleProps;
   fillProps?: SelectionFillProps;
@@ -81,6 +83,7 @@ export function SelectionMenu({
   onDuplicate,
   onDelete,
   onCrop,
+  onRemoveBg,
   onEditText,
   textStyleProps,
   fillProps,
@@ -199,6 +202,19 @@ export function SelectionMenu({
           >
             <Crop className="h-4 w-4" aria-hidden="true" />
             <span>Crop</span>
+          </button>
+        ) : null}
+        {onRemoveBg ? (
+          <button
+            type="button"
+            aria-label="Remove background"
+            data-testid="selection-remove-bg-btn"
+            disabled={readOnly || isLocked}
+            onClick={onRemoveBg}
+            className={btn}
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span>Remove bg</span>
           </button>
         ) : null}
         <button type="button" aria-label="Copy" onClick={onCopy} className={btn}>

@@ -8,6 +8,7 @@ import {
   ListOrdered,
   Plus,
   Search,
+  Sparkles,
   Table2,
   Trash2,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ export interface StepContentProps {
   onUpdate: (patch: Partial<MakerSlide>) => void;
   onApplyTextStyleToAll: (region: 'content', style: MakerTextStyle) => void;
   onOpenCropImage?: () => void;
+  onOpenRemoveBg?: () => void;
   onOpenSearch?: () => void;
 }
 
@@ -47,6 +49,7 @@ export function StepContent({
   onUpdate,
   onApplyTextStyleToAll,
   onOpenCropImage,
+  onOpenRemoveBg,
   onOpenSearch,
 }: StepContentProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -344,6 +347,16 @@ export function StepContent({
                   <Button variant="secondary" onClick={onOpenCropImage}>
                     <Crop className="h-4 w-4" aria-hidden="true" />
                     <span>Crop</span>
+                  </Button>
+                ) : null}
+                {onOpenRemoveBg ? (
+                  <Button
+                    variant="secondary"
+                    data-testid="maker-remove-bg-btn"
+                    onClick={onOpenRemoveBg}
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    <span>Remove bg</span>
                   </Button>
                 ) : null}
                 <Button variant="ghost" onClick={() => onUpdate({ image: null })}>

@@ -68,6 +68,7 @@ export default defineConfig({
       workbox: {
         navigateFallback: null,
         globPatterns: ['**/*.{js,mjs,css,html,png,woff,woff2,ttf}'],
+        globIgnores: ['models/**', 'ort/**', '**/*.wasm', '**/*.onnx', '**/ort-wasm*'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),

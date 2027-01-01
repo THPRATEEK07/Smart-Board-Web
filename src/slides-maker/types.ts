@@ -47,6 +47,7 @@ export interface SlideHeadline {
 
 export interface SlideImageRef {
   assetId: string;
+  originalAssetId?: string;
   width: number;
   height: number;
   alt: string;
@@ -69,6 +70,7 @@ export interface SlideExtraItem {
   id: string;
   kind: 'image' | 'text' | 'shape';
   assetId?: string;
+  originalAssetId?: string;
   width: number;
   height: number;
   alt?: string;

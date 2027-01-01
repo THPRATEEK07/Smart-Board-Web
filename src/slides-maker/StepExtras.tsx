@@ -5,6 +5,7 @@ import {
   LineChart,
   Shapes,
   Sigma,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { lazy, Suspense, useRef, useState, type ChangeEvent } from 'react';
@@ -30,6 +31,7 @@ export interface StepExtrasProps {
   onApplyLogoToAll: (logo: SlideLogoConfig | null) => void;
   onApplyFooterToAll: (showPageNumbers: boolean, footerText: string) => void;
   onOpenCropExtra: (itemId: string) => void;
+  onOpenRemoveBgExtra?: (itemId: string) => void;
 }
 
 const CORNERS: readonly { id: LogoCorner; label: string }[] = [
@@ -67,6 +69,7 @@ export function StepExtras({
   onApplyLogoToAll,
   onApplyFooterToAll,
   onOpenCropExtra,
+  onOpenRemoveBgExtra,
 }: StepExtrasProps) {
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const extraImgRef = useRef<HTMLInputElement | null>(null);
@@ -313,14 +316,26 @@ export function StepExtras({
                 </span>
                 <div className="flex items-center gap-1">
                   {item.kind === 'image' && item.assetId ? (
-                    <button
-                      type="button"
-                      onClick={() => onOpenCropExtra(item.id)}
-                      className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded border border-border px-2 font-bold text-ink hover:bg-surface-hover"
-                    >
-                      <Crop className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Crop</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onOpenCropExtra(item.id)}
+                        className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded border border-border px-2 font-bold text-ink hover:bg-surface-hover"
+                      >
+                        <Crop className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Crop</span>
+                      </button>
+                      {onOpenRemoveBgExtra ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenRemoveBgExtra(item.id)}
+                          className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded border border-border px-2 font-bold text-ink hover:bg-surface-hover"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>BG</span>
+                        </button>
+                      ) : null}
+                    </>
                   ) : null}
                   <button
                     type="button"

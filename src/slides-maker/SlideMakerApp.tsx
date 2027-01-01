@@ -15,6 +15,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RemoveBgModal } from '../features/bg-remove/RemoveBgModal';
 import { ImageCropModal } from '../features/images/ImageCropModal';
 import { processImageFile } from '../features/images/imageProcessor';
 import { SearchPanel, type InsertedImageMeta } from '../features/search/SearchPanel';
@@ -85,6 +86,11 @@ export function SlideMakerApp() {
   const [exportBusy, setExportBusy] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
+  const [bgRemoveTarget, setBgRemoveTarget] = useState<
+    | { kind: 'content-image'; slideId: string; assetId: string; originalAssetId?: string }
+    | { kind: 'extra-image'; slideId: string; itemId: string; assetId: string; originalAssetId?: string }
+    | null
+  >(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const dirtyRef = useRef(false);
 
@@ -743,6 +749,18 @@ export function SlideMakerApp() {
                           })
                       : undefined
                   }
+                  onOpenRemoveBg={
+                    activeSlide.image
+                      ? () =>
+                          activeSlide.image &&
+                          setBgRemoveTarget({
+                            kind: 'content-image',
+                            slideId: activeSlide.id,
+                            assetId: activeSlide.image.assetId,
+                            originalAssetId: activeSlide.image.originalAssetId,
+                          })
+                      : undefined
+                  }
                 />
               ) : (
                 <StepExtras
@@ -760,6 +778,18 @@ export function SlideMakerApp() {
                         assetId: item.assetId,
                         width: item.width,
                         height: item.height,
+                      });
+                    }
+                  }}
+                  onOpenRemoveBgExtra={(itemId) => {
+                    const item = activeSlide.extras?.items.find((x) => x.id === itemId);
+                    if (item?.assetId) {
+                      setBgRemoveTarget({
+                        kind: 'extra-image',
+                        slideId: activeSlide.id,
+                        itemId,
+                        assetId: item.assetId,
+                        originalAssetId: item.originalAssetId,
                       });
                     }
                   }}
@@ -897,6 +927,84 @@ export function SlideMakerApp() {
           ) : null}
         </div>
       </Dialog>
+
+      {bgRemoveTarget ? (
+        <RemoveBgModal
+          open
+          assetId={bgRemoveTarget.assetId}
+          originalAssetId={bgRemoveTarget.originalAssetId}
+          onClose={() => setBgRemoveTarget(null)}
+          onApply={(res) => {
+            if (bgRemoveTarget.kind === 'content-image') {
+              commitDeck((prev) => ({
+                ...prev,
+                slides: prev.slides.map((s) =>
+                  s.id === bgRemoveTarget.slideId && s.image
+                    ? {
+                        ...s,
+                        image: {
+                          ...s.image,
+                          assetId: res.assetId,
+                          originalAssetId: res.originalAssetId,
+                        },
+                      }
+                    : s,
+                ),
+              }));
+            } else {
+              commitDeck((prev) => ({
+                ...prev,
+                slides: prev.slides.map((s) =>
+                  s.id === bgRemoveTarget.slideId && s.extras
+                    ? {
+                        ...s,
+                        extras: {
+                          ...s.extras,
+                          items: s.extras.items.map((it) =>
+                            it.id === bgRemoveTarget.itemId
+                              ? { ...it, assetId: res.assetId, originalAssetId: res.originalAssetId }
+                              : it,
+                          ),
+                        },
+                      }
+                    : s,
+                ),
+              }));
+            }
+          }}
+          onUseOriginal={(origId) => {
+            if (bgRemoveTarget.kind === 'content-image') {
+              commitDeck((prev) => ({
+                ...prev,
+                slides: prev.slides.map((s) =>
+                  s.id === bgRemoveTarget.slideId && s.image
+                    ? { ...s, image: { ...s.image, assetId: origId, originalAssetId: undefined } }
+                    : s,
+                ),
+              }));
+            } else {
+              commitDeck((prev) => ({
+                ...prev,
+                slides: prev.slides.map((s) =>
+                  s.id === bgRemoveTarget.slideId && s.extras
+                    ? {
+                        ...s,
+                        extras: {
+                          ...s.extras,
+                          items: s.extras.items.map((it) =>
+                            it.id === bgRemoveTarget.itemId
+                              ? { ...it, assetId: origId, originalAssetId: undefined }
+                              : it,
+                          ),
+                        },
+                      }
+                    : s,
+                ),
+              }));
+            }
+          }}
+        />
+      ) : null}
 
       {cropTarget ? (
         <ImageCropModal

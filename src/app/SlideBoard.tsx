@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { BoardStage } from '../core/canvas/BoardStage';
 import { StrokeShape } from '../core/canvas/StrokeShape';
+import { commitSlideElementsChange } from '../core/history/historyStore';
 import { assertNever, type Slide } from '../core/model';
 import { DEFAULT_SHAPE_FILL_OPACITY, useViewportStore } from '../core/store';
+import { RemoveBgModal } from '../features/bg-remove/RemoveBgModal';
 import { ImageCropModal } from '../features/images/ImageCropModal';
 import { ImageNode } from '../features/images/ImageNode';
 import {
@@ -42,6 +44,7 @@ export function SlideBoard({
   const offsetX = useViewportStore((state) => state.offsetX);
   const offsetY = useViewportStore((state) => state.offsetY);
   const [croppingImageId, setCroppingImageId] = useState<string | null>(null);
+  const [bgRemoveImageId, setBgRemoveImageId] = useState<string | null>(null);
 
   const selectedSet = new Set(actions.selection.selectedIds);
   const selectedElements = slide.elements.filter((el) => selectedSet.has(el.id));
@@ -176,6 +179,11 @@ export function SlideBoard({
               ? () => setCroppingImageId(selectedImage.id)
               : undefined
           }
+          onRemoveBg={
+            selectedImage && !readOnly
+              ? () => setBgRemoveImageId(selectedImage.id)
+              : undefined
+          }
           fillProps={
             firstFillable && !readOnly
               ? {
@@ -258,6 +266,39 @@ export function SlideBoard({
           onClose={() => setCroppingImageId(null)}
         />
       ) : null}
+
+      {(() => {
+        const target = bgRemoveImageId
+          ? slide.elements.find((e) => e.id === bgRemoveImageId && e.type === 'image')
+          : null;
+        if (!target || target.type !== 'image') return null;
+        return (
+          <RemoveBgModal
+            open
+            assetId={target.assetId}
+            originalAssetId={target.originalAssetId}
+            onClose={() => setBgRemoveImageId(null)}
+            onApply={(res) => {
+              commitSlideElementsChange(slide.id, (draft) => {
+                const el = draft.find((item) => item.id === target.id && item.type === 'image');
+                if (el && el.type === 'image') {
+                  el.assetId = res.assetId;
+                  el.originalAssetId = res.originalAssetId;
+                }
+              });
+            }}
+            onUseOriginal={(origId) => {
+              commitSlideElementsChange(slide.id, (draft) => {
+                const el = draft.find((item) => item.id === target.id && item.type === 'image');
+                if (el && el.type === 'image') {
+                  el.assetId = origId;
+                  delete el.originalAssetId;
+                }
+              });
+            }}
+          />
+        );
+      })()}
 
       {editingText && editingText.type === 'text' ? (
         <TextEditorOverlay

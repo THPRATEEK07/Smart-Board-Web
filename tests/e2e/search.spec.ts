@@ -80,7 +80,8 @@ test('P10.A Search panel: Images (Wikimedia/Openverse), Articles (EN/HI), credit
       contentType: 'application/json',
       body: JSON.stringify({
         title: 'जल चक्र',
-        extract: 'जल चक्र पृथ्वी के वायुमंडल और भूमि के बीच पानी की निरंतर गति है।',
+        extract:
+          'जल चक्र पृथ्वी पर पानी की निरंतर गति है। सूर्य की गर्मी से पानी भाप बनता है। बादल ठंडे होकर बारिश के रूप में बरसते हैं। यह पानी फिर नदियों और समुद्रों में लौट जाता है।',
         content_urls: { desktop: { page: 'https://hi.wikipedia.org/wiki/जल_चक्र' } },
       }),
     }),
@@ -93,7 +94,15 @@ test('P10.A Search panel: Images (Wikimedia/Openverse), Articles (EN/HI), credit
     await page.getByRole('button', { name: 'More' }).click();
     await page.getByTestId('options-search-btn').click();
     await expect(page.getByTestId('search-panel')).toBeVisible();
-    await page.screenshot({ path: 'test-results/search-panel-phone.png' });
+    await page.getByTestId('search-tab-articles').click();
+    await page.getByTestId('search-lang-hi').click();
+    await page.getByTestId('search-query-input').fill('जल चक्र');
+    await page.getByTestId('search-submit-btn').click();
+    await page.getByTestId('search-article-hit').first().click();
+    await page.getByTestId('summary-sentence-0').click();
+    await page.getByTestId('summary-sentence-2').click();
+    await expect(page.getByTestId('add-article-selection-btn')).toHaveText('Add selected (2)');
+    await page.screenshot({ path: 'test-results/search-article-phone.png' });
     expect(errors).toEqual([]);
     return;
   }
@@ -118,7 +127,7 @@ test('P10.A Search panel: Images (Wikimedia/Openverse), Articles (EN/HI), credit
   await page.getByTestId('search-image-result').first().click();
   await expect(page.getByTestId('selection-menu')).toBeVisible();
 
-  // Hindi Wikipedia Articles tab
+  // Hindi Wikipedia Articles tab — tappable sentences (।), disabled buttons, keyboard & Clear
   await page.getByTestId('topbar-search-btn').click();
   await page.getByTestId('search-tab-articles').click();
   await page.getByTestId('search-lang-hi').click();
@@ -126,12 +135,45 @@ test('P10.A Search panel: Images (Wikimedia/Openverse), Articles (EN/HI), credit
   await page.getByTestId('search-submit-btn').click();
   await page.getByTestId('search-article-hit').first().click();
   await expect(page.getByTestId('article-summary-text')).toContainText('जल चक्र');
-  await page.getByTestId('add-article-summary-btn').click();
+
+  // Verify user-select is text (not none!)
+  const userSelect = await page
+    .getByTestId('summary-sentence-0')
+    .evaluate((el) => window.getComputedStyle(el).userSelect);
+  expect(userSelect).toBe('text');
+
+  // Initially disabled (no red error!)
+  await expect(page.getByTestId('add-article-selection-btn')).toBeDisabled();
+  await expect(page.getByTestId('clear-article-selection-btn')).toBeDisabled();
+
+  // Tap sentence 2, then sentence 0, toggle off, toggle back via keyboard Enter
+  await page.getByTestId('summary-sentence-2').click();
+  await page.getByTestId('summary-sentence-0').click();
+  await expect(page.getByTestId('add-article-selection-btn')).toHaveText('Add selected (2)');
+  await page.getByTestId('summary-sentence-0').click();
+  await expect(page.getByTestId('add-article-selection-btn')).toHaveText('Add selected (1)');
+  await page.getByTestId('summary-sentence-0').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('add-article-selection-btn')).toHaveText('Add selected (2)');
+
+  // Test Clear selection button
+  await page.getByTestId('clear-article-selection-btn').click();
+  await expect(page.getByTestId('add-article-selection-btn')).toBeDisabled();
+
+  // Re-select 2 sentences & test drag-selection check + screenshot + add
+  await page.getByTestId('summary-sentence-1').click();
+  await page.getByTestId('summary-sentence-3').click();
+  await expect(page.getByTestId('add-article-selection-btn')).toHaveText('Add selected (2)');
+  if (testInfo.project.name === 'desktop') {
+    await page.screenshot({ path: 'test-results/search-article-desktop.png' });
+  }
+  await page.getByTestId('add-article-selection-btn').click();
   await expect(page.getByTestId('selection-menu')).toBeVisible();
 
-  // Verify Create slides also exposes Search
+  // Verify Create slides also opens Search & ArticleSummaryView
   await page.goto('/slides/');
-  await expect(page.getByTestId('maker-search-btn')).toBeVisible();
+  await page.getByTestId('maker-search-btn').click();
+  await expect(page.getByTestId('search-panel')).toBeVisible();
 
   expect(errors).toEqual([]);
 });

@@ -6,11 +6,11 @@ import {
   Newspaper,
   Search,
   WifiOff,
-  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Button, Sheet } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
+import { ArticleSummaryView } from './ArticleSummaryView';
 import { CameraCaptureModal } from './CameraCaptureModal';
 import {
   fetchImageAsFile,
@@ -62,7 +62,6 @@ export function SearchPanel({
   );
   const [cameraFile, setCameraFile] = useState<File | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const summaryRef = useRef<HTMLParagraphElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -172,26 +171,6 @@ export function SearchPanel({
     setActiveSummary(res.summary);
   };
 
-  const handleAddSelectedText = () => {
-    if (!activeSummary) return;
-    const selection = window.getSelection()?.toString().trim() ?? '';
-    if (!selection) {
-      setError('Highlight some words in the summary first, or tap Add summary.');
-      return;
-    }
-    onInsertArticleText(selection, activeSummary.credit);
-    onOpenChange(false);
-  };
-
-  const handleAddFullSummary = () => {
-    if (!activeSummary) return;
-    onInsertArticleText(
-      `${activeSummary.title}\n\n${activeSummary.extract}`,
-      activeSummary.credit,
-    );
-    onOpenChange(false);
-  };
-
   const handleGoogleSearch = () => {
     const q = query.trim() || 'classroom diagram';
     const url =
@@ -214,12 +193,25 @@ export function SearchPanel({
         onOpenChange={onOpenChange}
         side="right"
         title="Search"
-        className="w-screen max-w-none sm:w-[26rem] sm:max-w-[92vw]"
+        className="w-screen max-w-none sm:w-[28rem] sm:max-w-[92vw]"
+        bodyClassName="p-0 overflow-hidden flex flex-col"
       >
         <div
           data-testid="search-panel"
-          className="flex h-full flex-col gap-3 p-4 text-ink"
+          className="flex min-h-0 flex-1 flex-col text-ink"
         >
+          {activeSummary ? (
+            <ArticleSummaryView
+              key={`${activeSummary.lang}-${activeSummary.title}`}
+              summary={activeSummary}
+              onBack={() => setActiveSummary(null)}
+              onAddText={(text, credit) => {
+                onInsertArticleText(text, credit);
+                onOpenChange(false);
+              }}
+            />
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
           {/* Tabs */}
           <div
             role="tablist"
@@ -470,46 +462,6 @@ export function SearchPanel({
                   </button>
                 ))}
               </div>
-            ) : activeSummary ? (
-              <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <h3 className="m-0 text-base font-bold text-ink">{activeSummary.title}</h3>
-                  <button
-                    type="button"
-                    aria-label="Back to article list"
-                    onClick={() => setActiveSummary(null)}
-                    className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-hover"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-                <p
-                  ref={summaryRef}
-                  data-testid="article-summary-text"
-                  className="m-0 select-text text-sm leading-relaxed text-ink"
-                >
-                  {activeSummary.extract || 'No short summary is available for this article.'}
-                </p>
-                <p className="m-0 text-[11px] text-ink-muted">{activeSummary.credit}</p>
-                <div className="flex flex-col gap-2 border-t border-border pt-2.5">
-                  <Button
-                    variant="primary"
-                    data-testid="add-article-summary-btn"
-                    onClick={handleAddFullSummary}
-                    className="w-full"
-                  >
-                    Add summary to page
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    data-testid="add-article-selection-btn"
-                    onClick={handleAddSelectedText}
-                    className="w-full"
-                  >
-                    Add highlighted text
-                  </Button>
-                </div>
-              </div>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {articleHits.map((hit) => (
@@ -535,6 +487,8 @@ export function SearchPanel({
               ? ' Note: Wikimedia Commons uses basic safety filtering; please preview images before showing them to a class.'
               : ''}
           </p>
+            </div>
+          )}
         </div>
       </Sheet>
 

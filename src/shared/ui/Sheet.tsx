@@ -13,6 +13,7 @@ export interface SheetProps {
   side?: SheetSide;
   children: ReactNode;
   className?: string;
+  bodyClassName?: string;
 }
 
 const sideClasses: Record<SheetSide, string> = {
@@ -30,6 +31,7 @@ export function Sheet({
   side = 'left',
   children,
   className,
+  bodyClassName,
 }: SheetProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -73,7 +75,9 @@ export function Sheet({
               </button>
             </RadixDialog.Close>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+          <div className={cn('min-h-0 flex-1 overflow-y-auto p-4', bodyClassName)}>
+            {children}
+          </div>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

@@ -19,7 +19,7 @@ import { StepContent } from './StepContent';
 import { StepDesign } from './StepDesign';
 import { StepHeadline } from './StepHeadline';
 import { createDefaultMakerSlide, createDefaultSlideDeck } from './themes';
-import type { MakerSlide, MakerStep, SlideDeck } from './types';
+import type { MakerSlide, MakerStep, MakerTextStyle, SlideDeck } from './types';
 
 const STEPS: readonly { id: MakerStep; label: string }[] = [
   { id: 1, label: '1. Design' },
@@ -67,6 +67,29 @@ export function SlideMakerApp() {
         design: { ...activeSlide.design },
         headline: { ...s.headline, barColor: activeSlide.headline.barColor },
       })),
+    }));
+  };
+
+  const applyTextStyleToAll = (
+    region: 'heading' | 'subHeading' | 'content',
+    style: MakerTextStyle,
+  ) => {
+    setDeck((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => {
+        const cur = s.textStyles ?? {
+          heading: { autoSize: true },
+          subHeading: { autoSize: true },
+          content: { autoSize: true },
+        };
+        return {
+          ...s,
+          textStyles: {
+            ...cur,
+            [region]: { ...style },
+          },
+        };
+      }),
     }));
   };
 
@@ -353,9 +376,17 @@ export function SlideMakerApp() {
                   onApplyToAll={applyDesignToAll}
                 />
               ) : step === 2 ? (
-                <StepHeadline slide={activeSlide} onUpdate={updateActiveSlide} />
+                <StepHeadline
+                  slide={activeSlide}
+                  onUpdate={updateActiveSlide}
+                  onApplyTextStyleToAll={applyTextStyleToAll}
+                />
               ) : (
-                <StepContent slide={activeSlide} onUpdate={updateActiveSlide} />
+                <StepContent
+                  slide={activeSlide}
+                  onUpdate={updateActiveSlide}
+                  onApplyTextStyleToAll={applyTextStyleToAll}
+                />
               )
             ) : null}
           </div>

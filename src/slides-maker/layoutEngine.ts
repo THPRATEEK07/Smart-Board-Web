@@ -11,24 +11,42 @@ import { wrapTextParagraph } from '../features/text/measureTextBounds';
 import { getReadableDefaultInk } from '../shared/tokens/contrast';
 import { createId } from '../shared/utils/id';
 import type {
+  LogoCorner,
   MakerSlide,
+  MakerTextStyle,
   ResolvedImageBlock,
   ResolvedRectBlock,
+  ResolvedShapeBlock,
   ResolvedSlide,
   ResolvedTextBlock,
   SlideDeck,
+  SlideLogoConfig,
+  SlideTextStyles,
 } from './types';
 
 export const SLIDE_MARGIN_X = 96;
 export const SLIDE_CONTENT_WIDTH = DEFAULT_SLIDE_WIDTH - SLIDE_MARGIN_X * 2; // 1728
-export const HEADLINE_BAR_HEIGHT = 156;
+export const HEADLINE_BAR_MIN_HEIGHT = 148;
 export const BODY_MIN_FONT = 26;
 export const BODY_MAX_FONT = 44;
 export const TABLE_MIN_FONT = 20;
 export const TABLE_MAX_FONT = 30;
 const LINE_HEIGHT = 1.35;
 
-/** Approximate proportional glyph width so layout is deterministic across browser & Node/Vitest. */
+export const DEFAULT_TEXT_STYLES: SlideTextStyles = {
+  heading: { autoSize: true },
+  subHeading: { autoSize: true },
+  content: { autoSize: true },
+};
+
+export function getSlideTextStyles(slide: MakerSlide): SlideTextStyles {
+  return {
+    heading: { autoSize: true, ...slide.textStyles?.heading },
+    subHeading: { autoSize: true, ...slide.textStyles?.subHeading },
+    content: { autoSize: true, ...slide.textStyles?.content },
+  };
+}
+
 function makeMeasurer(fontSize: number, bold = false): (s: string) => number {
   const factor = bold ? 0.6 : 0.56;
   return (s: string) => s.length * fontSize * factor;
@@ -49,8 +67,8 @@ function heightForText(text: string, maxWidth: number, fontSize: number, bold = 
 }
 
 /**
- * Splits prose strictly between sentences (falling back to word boundaries only
- * when a single sentence is longer than a full slide). Never splits inside a word.
+ * Splits prose strictly between sentences (including Hindi `।`).
+ * Falls back to word boundaries only when a single sentence exceeds a full slide.
  */
 export function splitIntoSentences(text: string): string[] {
   const normalized = text.trim();
@@ -62,14 +80,14 @@ export function splitIntoSentences(text: string): string[] {
   return parts.length > 0 ? parts : [normalized];
 }
 
-function splitChunkByWords(text: string, maxWidth: number, maxHeight: number, fontSize: number): string[] {
+function splitChunkByWords(text: string, maxWidth: number, maxHeight: number, fontSize: number, bold = false): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const chunks: string[] = [];
   let cur = '';
   for (const word of words) {
     const candidate = cur ? `${cur} ${word}` : word;
-    if (cur && heightForText(candidate, maxWidth, fontSize) > maxHeight) {
+    if (cur && heightForText(candidate, maxWidth, fontSize, bold) > maxHeight) {
       chunks.push(cur);
       cur = word;
     } else {
@@ -86,12 +104,13 @@ function paginateTextChunks(
   maxHeight: number,
   fontSize: number,
   joiner: string,
+  bold = false,
 ): string[] {
   const pages: string[] = [];
   let cur = '';
   for (const unit of units) {
     const candidate = cur ? `${cur}${joiner}${unit}` : unit;
-    if (heightForText(candidate, maxWidth, fontSize) <= maxHeight) {
+    if (heightForText(candidate, maxWidth, fontSize, bold) <= maxHeight) {
       cur = candidate;
       continue;
     }
@@ -99,11 +118,10 @@ function paginateTextChunks(
       pages.push(cur);
       cur = '';
     }
-    if (heightForText(unit, maxWidth, fontSize) <= maxHeight) {
+    if (heightForText(unit, maxWidth, fontSize, bold) <= maxHeight) {
       cur = unit;
     } else {
-      // Single huge unit: split strictly at word boundaries.
-      const subChunks = splitChunkByWords(unit, maxWidth, maxHeight, fontSize);
+      const subChunks = splitChunkByWords(unit, maxWidth, maxHeight, fontSize, bold);
       if (subChunks.length > 0) {
         pages.push(...subChunks.slice(0, -1));
         cur = subChunks[subChunks.length - 1] ?? '';
@@ -120,14 +138,75 @@ function headingWithContinuation(base: string, partIndex: number): string {
   return clean.endsWith('(continued)') ? clean : `${clean} (continued)`;
 }
 
+function resolveStyleColor(style: MakerTextStyle, fallbackBg: string): string {
+  // Respect teacher's chosen colour if explicitly set; otherwise pick WCAG-readable ink.
+  if (style.color && /^#[0-9a-fA-F]{6}$/.test(style.color)) {
+    return style.color;
+  }
+  return getReadableDefaultInk(fallbackBg);
+}
+
+function computeLogoRect(logo: SlideLogoConfig): ResolvedImageBlock {
+  const maxW = 190;
+  const maxH = 88;
+  const aspect = logo.width / Math.max(1, logo.height);
+  let w = maxW;
+  let h = w / aspect;
+  if (h > maxH) {
+    h = maxH;
+    w = h * aspect;
+  }
+  const marginX = 48;
+  const marginY = 28;
+  const corner: LogoCorner = logo.corner;
+  const x = corner.endsWith('right') ? DEFAULT_SLIDE_WIDTH - w - marginX : marginX;
+  const y = corner.startsWith('bottom') ? DEFAULT_SLIDE_HEIGHT - h - marginY : marginY;
+  return {
+    x: Math.round(x),
+    y: Math.round(y),
+    width: Math.round(w),
+    height: Math.round(h),
+    assetId: logo.assetId,
+    alt: 'Logo',
+  };
+}
+
 function buildChrome(
   slide: MakerSlide,
   partIndex: number,
   isTitleLayout: boolean,
-): { rects: ResolvedRectBlock[]; texts: ResolvedTextBlock[]; bodyTop: number; bodyBottom: number } {
+): {
+  rects: ResolvedRectBlock[];
+  shapes: ResolvedShapeBlock[];
+  texts: ResolvedTextBlock[];
+  images: ResolvedImageBlock[];
+  bodyTop: number;
+  bodyBottom: number;
+} {
   const rects: ResolvedRectBlock[] = [];
+  const shapes: ResolvedShapeBlock[] = [];
   const texts: ResolvedTextBlock[] = [];
-  const bodyBottom = DEFAULT_SLIDE_HEIGHT - 64;
+  const images: ResolvedImageBlock[] = [];
+
+  const styles = getSlideTextStyles(slide);
+  const logo = slide.extras?.logo ?? null;
+  const hasFooter = Boolean(slide.extras?.showPageNumbers || slide.extras?.footerText.trim());
+  const bottomLogo = logo && logo.corner.startsWith('bottom');
+  const bodyBottom =
+    DEFAULT_SLIDE_HEIGHT - (hasFooter || bottomLogo ? 124 : 64);
+
+  let logoBlock: ResolvedImageBlock | null = null;
+  if (logo) {
+    logoBlock = computeLogoRect(logo);
+    images.push(logoBlock);
+  }
+
+  // Reserve side space for a top logo so headings never overlap it!
+  const topLogoLeftPad =
+    logoBlock && logo?.corner === 'top-left' ? logoBlock.width + 72 : SLIDE_MARGIN_X;
+  const topLogoRightPad =
+    logoBlock && logo?.corner === 'top-right' ? logoBlock.width + 72 : SLIDE_MARGIN_X;
+  const headingW = Math.max(480, DEFAULT_SLIDE_WIDTH - topLogoLeftPad - topLogoRightPad);
 
   if (isTitleLayout) {
     if (slide.headline.showBar) {
@@ -139,72 +218,149 @@ function buildChrome(
         fillColor: slide.headline.barColor,
       });
     }
-    return { rects, texts, bodyTop: 120, bodyBottom };
+    return { rects, shapes, texts, images, bodyTop: 120, bodyBottom };
   }
 
   const headingText = headingWithContinuation(slide.headline.text, partIndex);
+  const subText = (slide.headline.subHeading ?? '').trim();
+  const hBold = styles.heading.bold ?? true;
+  const hDefaultSize = headingText.length > 52 ? 42 : 54;
+  const hFontSize =
+    !styles.heading.autoSize && styles.heading.fontSize
+      ? styles.heading.fontSize
+      : styles.heading.fontSize ?? hDefaultSize;
+  const hTextHeight = heightForText(headingText, headingW, hFontSize, hBold);
+
+  let cursorY: number;
+
   if (slide.headline.showBar) {
+    const barH = Math.max(HEADLINE_BAR_MIN_HEIGHT, hTextHeight + 56);
     rects.push({
       x: 0,
       y: 0,
       width: DEFAULT_SLIDE_WIDTH,
-      height: HEADLINE_BAR_HEIGHT,
+      height: barH,
       fillColor: slide.headline.barColor,
     });
-    const barInk = getReadableDefaultInk(slide.headline.barColor);
-    const hSize = headingText.length > 48 ? 44 : 56;
     texts.push({
-      x: SLIDE_MARGIN_X,
-      y: Math.round((HEADLINE_BAR_HEIGHT - hSize * LINE_HEIGHT) / 2),
-      width: SLIDE_CONTENT_WIDTH,
-      height: Math.ceil(hSize * LINE_HEIGHT + 8),
+      x: topLogoLeftPad,
+      y: Math.round((barH - hTextHeight) / 2),
+      width: headingW,
+      height: hTextHeight + 12,
       text: headingText,
-      fontSize: hSize,
-      color: barInk,
-      fontFamily: slide.design.fontFamily,
-      bold: true,
-      align: 'left',
+      fontSize: hFontSize,
+      color: resolveStyleColor(styles.heading, slide.headline.barColor),
+      fontFamily: styles.heading.fontFamily ?? slide.design.fontFamily,
+      bold: hBold,
+      italic: styles.heading.italic,
+      underline: styles.heading.underline,
+      align: styles.heading.align ?? 'left',
     });
-    return { rects, texts, bodyTop: HEADLINE_BAR_HEIGHT + 52, bodyBottom };
+    cursorY = barH + 34;
+  } else {
+    texts.push({
+      x: topLogoLeftPad,
+      y: 52,
+      width: headingW,
+      height: hTextHeight + 12,
+      text: headingText,
+      fontSize: hFontSize,
+      color: resolveStyleColor(styles.heading, slide.design.backgroundColor),
+      fontFamily: styles.heading.fontFamily ?? slide.design.fontFamily,
+      bold: hBold,
+      italic: styles.heading.italic,
+      underline: styles.heading.underline,
+      align: styles.heading.align ?? 'left',
+    });
+    cursorY = 52 + hTextHeight + 22;
   }
 
-  if (headingText) {
-    const bgInk = getReadableDefaultInk(slide.design.backgroundColor);
-    const hSize = headingText.length > 48 ? 48 : 60;
+  // Optional wrapping sub-heading (kept on "(continued)" slides too!)
+  if (subText) {
+    const shBold = styles.subHeading.bold ?? false;
+    const shFontSize =
+      !styles.subHeading.autoSize && styles.subHeading.fontSize
+        ? styles.subHeading.fontSize
+        : styles.subHeading.fontSize ?? 32;
+    const shHeight = heightForText(subText, SLIDE_CONTENT_WIDTH, shFontSize, shBold);
     texts.push({
       x: SLIDE_MARGIN_X,
-      y: 56,
+      y: cursorY,
       width: SLIDE_CONTENT_WIDTH,
-      height: Math.ceil(hSize * LINE_HEIGHT + 8),
-      text: headingText,
-      fontSize: hSize,
-      color: bgInk,
-      fontFamily: slide.design.fontFamily,
-      bold: true,
-      align: 'left',
+      height: shHeight + 8,
+      text: subText,
+      fontSize: shFontSize,
+      color: resolveStyleColor(styles.subHeading, slide.design.backgroundColor),
+      fontFamily: styles.subHeading.fontFamily ?? slide.design.fontFamily,
+      bold: shBold,
+      italic: styles.subHeading.italic,
+      underline: styles.subHeading.underline,
+      align: styles.subHeading.align ?? 'left',
     });
-    return { rects, texts, bodyTop: 176, bodyBottom };
+    cursorY += shHeight + 30;
+  } else {
+    cursorY += 16;
   }
 
-  return { rects, texts, bodyTop: 72, bodyBottom };
+  return { rects, shapes, texts, images, bodyTop: cursorY, bodyBottom };
 }
 
 function fitPoints(
   points: readonly string[],
   maxWidth: number,
   maxHeight: number,
+  contentStyle: MakerTextStyle,
 ): { fontSize: number; pages: string[][] } {
   const clean = points.map((p) => p.trim()).filter(Boolean);
-  if (clean.length === 0) return { fontSize: BODY_MAX_FONT, pages: [[]] };
+  if (clean.length === 0) return { fontSize: contentStyle.fontSize ?? BODY_MAX_FONT, pages: [[]] };
 
-  // Match the exact blank line height inserted by '\n\n' between rendered points.
+  const bold = Boolean(contentStyle.bold);
   const gapFor = (fs: number) => Math.ceil(fs * LINE_HEIGHT);
-  // First try shrinking down to readable minimum so short lists stay on 1 slide.
+
+  const paginateAt = (fs: number): string[][] => {
+    const itemGap = gapFor(fs);
+    const pages: string[][] = [];
+    let cur: string[] = [];
+    let curH = 0;
+    for (const point of clean) {
+      const ph = heightForText(`• ${point}`, maxWidth, fs, bold);
+      const needed = cur.length > 0 ? itemGap + ph : ph;
+      if (cur.length > 0 && curH + needed > maxHeight) {
+        pages.push(cur);
+        cur = [];
+        curH = 0;
+      }
+      if (ph > maxHeight) {
+        const subParts = paginateTextChunks(
+          splitIntoSentences(point),
+          maxWidth,
+          maxHeight,
+          fs,
+          ' ',
+          bold,
+        );
+        for (const sp of subParts) pages.push([sp]);
+        continue;
+      }
+      curH += cur.length > 0 ? itemGap + ph : ph;
+      cur.push(point);
+    }
+    if (cur.length > 0) pages.push(cur);
+    return pages.length > 0 ? pages : [[]];
+  };
+
+  // Fixed size mode: NEVER silently shrink — split onto continuation slides instead!
+  if (!contentStyle.autoSize && contentStyle.fontSize) {
+    const fixed = Math.max(12, Math.min(200, Math.round(contentStyle.fontSize)));
+    return { fontSize: fixed, pages: paginateAt(fixed) };
+  }
+
+  // Auto size mode: shrink down to readable minimum before splitting.
   for (let fs = BODY_MAX_FONT; fs >= BODY_MIN_FONT; fs -= 2) {
     const gap = gapFor(fs);
     const totalH = clean.reduce(
       (sum, item, idx) =>
-        sum + heightForText(`• ${item}`, maxWidth, fs) + (idx < clean.length - 1 ? gap : 0),
+        sum + heightForText(`• ${item}`, maxWidth, fs, bold) + (idx < clean.length - 1 ? gap : 0),
       0,
     );
     if (totalH <= maxHeight) {
@@ -212,48 +368,161 @@ function fitPoints(
     }
   }
 
-  // Still overflows at minimum readable size: paginate cleanly between points!
-  const fs = BODY_MIN_FONT;
-  const itemGap = gapFor(fs);
-  const pages: string[][] = [];
-  let cur: string[] = [];
-  let curH = 0;
-  for (const point of clean) {
-    const ph = heightForText(`• ${point}`, maxWidth, fs);
-    const needed = cur.length > 0 ? itemGap + ph : ph;
-    if (cur.length > 0 && curH + needed > maxHeight) {
-      pages.push(cur);
-      cur = [];
-      curH = 0;
-    }
-    if (ph > maxHeight) {
-      // Single giant point: split between sentences/words, never mid-word.
-      const subParts = paginateTextChunks(splitIntoSentences(point), maxWidth, maxHeight, fs, ' ');
-      for (const sp of subParts) {
-        pages.push([sp]);
-      }
-      continue;
-    }
-    curH += cur.length > 0 ? itemGap + ph : ph;
-    cur.push(point);
+  return { fontSize: BODY_MIN_FONT, pages: paginateAt(BODY_MIN_FONT) };
+}
+
+function fitProse(
+  text: string,
+  maxWidth: number,
+  maxHeight: number,
+  contentStyle: MakerTextStyle,
+): { fontSize: number; pages: string[] } {
+  const content = text.trim();
+  if (!content) return { fontSize: contentStyle.fontSize ?? BODY_MAX_FONT, pages: [] };
+  const bold = Boolean(contentStyle.bold);
+
+  if (!contentStyle.autoSize && contentStyle.fontSize) {
+    const fixed = Math.max(12, Math.min(200, Math.round(contentStyle.fontSize)));
+    const pages =
+      heightForText(content, maxWidth, fixed, bold) <= maxHeight
+        ? [content]
+        : paginateTextChunks(splitIntoSentences(content), maxWidth, maxHeight, fixed, ' ', bold);
+    return { fontSize: fixed, pages };
   }
-  if (cur.length > 0) pages.push(cur);
-  return { fontSize: fs, pages: pages.length > 0 ? pages : [[]] };
+
+  for (let fs = BODY_MAX_FONT; fs >= BODY_MIN_FONT; fs -= 2) {
+    if (heightForText(content, maxWidth, fs, bold) <= maxHeight) {
+      return { fontSize: fs, pages: [content] };
+    }
+  }
+  return {
+    fontSize: BODY_MIN_FONT,
+    pages: paginateTextChunks(splitIntoSentences(content), maxWidth, maxHeight, BODY_MIN_FONT, ' ', bold),
+  };
+}
+
+function resolveExtrasItems(slide: MakerSlide, bodyTop: number, bodyBottom: number): {
+  extraImages: ResolvedImageBlock[];
+  extraShapes: ResolvedShapeBlock[];
+  extraTexts: ResolvedTextBlock[];
+  reservedRightW: number;
+} {
+  const items = slide.extras?.items ?? [];
+  const extraImages: ResolvedImageBlock[] = [];
+  const extraShapes: ResolvedShapeBlock[] = [];
+  const extraTexts: ResolvedTextBlock[] = [];
+  if (items.length === 0) {
+    return { extraImages, extraShapes, extraTexts, reservedRightW: 0 };
+  }
+
+  const slotW = 500;
+  const maxTotalH = Math.max(200, bodyBottom - bodyTop);
+  const gap = 24;
+  const slotX = DEFAULT_SLIDE_WIDTH - SLIDE_MARGIN_X - slotW;
+  let y = bodyTop;
+
+  for (const item of items) {
+    const availH = Math.max(120, Math.min(360, Math.floor((maxTotalH - gap * (items.length - 1)) / items.length)));
+    if (item.kind === 'image' && item.assetId) {
+      const aspect = item.width / Math.max(1, item.height);
+      let w = slotW;
+      let h = w / aspect;
+      if (h > availH) {
+        h = availH;
+        w = h * aspect;
+      }
+      extraImages.push({
+        x: Math.round(slotX + (slotW - w) / 2),
+        y: Math.round(y),
+        width: Math.round(w),
+        height: Math.round(h),
+        assetId: item.assetId,
+        alt: item.alt ?? 'Extra image',
+        crop: item.crop,
+      });
+      y += h + gap;
+    } else if (item.kind === 'shape' && item.shape) {
+      const size = Math.min(slotW - 40, availH);
+      extraShapes.push({
+        x: Math.round(slotX + (slotW - size) / 2),
+        y: Math.round(y),
+        width: Math.round(size),
+        height: Math.round(size),
+        shape: item.shape,
+        color: item.color ?? getReadableDefaultInk(slide.design.backgroundColor),
+        strokeWidth: 8,
+      });
+      y += size + gap;
+    } else if (item.kind === 'text' && item.text) {
+      const fs = 28;
+      const th = heightForText(item.text, slotW, fs, false);
+      extraTexts.push({
+        x: slotX,
+        y: Math.round(y),
+        width: slotW,
+        height: Math.max(80, Math.min(availH, th + 16)),
+        text: item.text,
+        fontSize: fs,
+        color: getReadableDefaultInk(slide.design.backgroundColor),
+        fontFamily: slide.design.fontFamily,
+        align: 'left',
+      });
+      y += Math.min(availH, th + 16) + gap;
+    }
+  }
+
+  return { extraImages, extraShapes, extraTexts, reservedRightW: slotW + 56 };
 }
 
 function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
   const bg = slide.design.backgroundColor;
-  const ink = getReadableDefaultInk(bg);
+  const styles = getSlideTextStyles(slide);
+  const cFont = styles.content.fontFamily ?? slide.design.fontFamily;
+  const cColor = resolveStyleColor(styles.content, bg);
+  const cBold = Boolean(styles.content.bold);
+  const cItalic = Boolean(styles.content.italic);
+  const cUnderline = Boolean(styles.content.underline);
+  const cAlign = styles.content.align ?? 'left';
+
+  const makeDraft = (
+    partIndex: number,
+    totalParts: number,
+    chrome: ReturnType<typeof buildChrome>,
+  ): ResolvedSlide => ({
+    sourceSlideId: slide.id,
+    continuationIndex: partIndex,
+    totalParts,
+    pageNumber: 1,
+    totalDeckPages: 1,
+    backgroundColor: bg,
+    rects: chrome.rects,
+    shapes: chrome.shapes,
+    texts: chrome.texts,
+    images: chrome.images,
+  });
 
   // 1. TITLE SLIDE
   if (slide.layout === 'title') {
     const chrome = buildChrome(slide, 0, true);
     const title = slide.headline.text.trim() || 'Lesson title';
-    const sub = slide.titleSubtitle.trim();
-    const titleFont = title.length > 36 ? 64 : 84;
-    const titleH = heightForText(title, SLIDE_CONTENT_WIDTH - 120, titleFont, true);
-    const subFont = sub.length > 80 ? 32 : 42;
-    const subH = sub ? heightForText(sub, SLIDE_CONTENT_WIDTH - 240, subFont) : 0;
+    const sub = (slide.headline.subHeading || slide.titleSubtitle).trim();
+    const hBold = styles.heading.bold ?? true;
+    const titleFont =
+      !styles.heading.autoSize && styles.heading.fontSize
+        ? styles.heading.fontSize
+        : title.length > 36
+          ? 64
+          : 84;
+    const titleH = heightForText(title, SLIDE_CONTENT_WIDTH - 120, titleFont, hBold);
+    const subFont =
+      !styles.subHeading.autoSize && styles.subHeading.fontSize
+        ? styles.subHeading.fontSize
+        : sub.length > 80
+          ? 32
+          : 42;
+    const subH = sub
+      ? heightForText(sub, SLIDE_CONTENT_WIDTH - 240, subFont, Boolean(styles.subHeading.bold))
+      : 0;
     const totalH = titleH + (sub ? 36 + subH : 0);
     const startY = Math.max(140, Math.round((DEFAULT_SLIDE_HEIGHT - totalH) / 2));
 
@@ -264,10 +533,12 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
       height: titleH + 16,
       text: title,
       fontSize: titleFont,
-      color: ink,
-      fontFamily: slide.design.fontFamily,
-      bold: true,
-      align: 'center',
+      color: resolveStyleColor(styles.heading, bg),
+      fontFamily: styles.heading.fontFamily ?? slide.design.fontFamily,
+      bold: hBold,
+      italic: styles.heading.italic,
+      underline: styles.heading.underline,
+      align: styles.heading.align ?? 'center',
     });
     if (sub) {
       chrome.texts.push({
@@ -277,33 +548,40 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
         height: subH + 16,
         text: sub,
         fontSize: subFont,
-        color: ink,
-        fontFamily: slide.design.fontFamily,
-        align: 'center',
+        color: resolveStyleColor(styles.subHeading, bg),
+        fontFamily: styles.subHeading.fontFamily ?? slide.design.fontFamily,
+        bold: styles.subHeading.bold,
+        italic: styles.subHeading.italic,
+        underline: styles.subHeading.underline,
+        align: styles.subHeading.align ?? 'center',
       });
     }
-    return [
-      {
-        sourceSlideId: slide.id,
-        continuationIndex: 0,
-        totalParts: 1,
-        backgroundColor: bg,
-        rects: chrome.rects,
-        texts: chrome.texts,
-        images: [],
-      },
-    ];
+    const extras = resolveExtrasItems(slide, chrome.bodyTop, chrome.bodyBottom);
+    chrome.images.push(...extras.extraImages);
+    chrome.shapes.push(...extras.extraShapes);
+    chrome.texts.push(...extras.extraTexts);
+    return [makeDraft(0, 1, chrome)];
   }
+
+  const firstChrome = buildChrome(slide, 0, false);
+  const extras = resolveExtrasItems(slide, firstChrome.bodyTop, firstChrome.bodyBottom);
+  const contentW = Math.max(480, SLIDE_CONTENT_WIDTH - extras.reservedRightW);
+
+  const attachExtras = (chrome: ReturnType<typeof buildChrome>) => {
+    chrome.images.push(...extras.extraImages);
+    chrome.shapes.push(...extras.extraShapes);
+    chrome.texts.push(...extras.extraTexts);
+  };
 
   // 2. POINTS (bullets or numbered)
   if (slide.layout === 'points') {
-    const firstChrome = buildChrome(slide, 0, false);
-    const maxH = firstChrome.bodyBottom - firstChrome.bodyTop;
-    const fitted = fitPoints(slide.points, SLIDE_CONTENT_WIDTH, maxH);
+    const maxH = Math.max(120, firstChrome.bodyBottom - firstChrome.bodyTop);
+    const fitted = fitPoints(slide.points, contentW, maxH, styles.content);
     let runningNumber = 1;
 
     return fitted.pages.map((pagePoints, idx) => {
       const chrome = buildChrome(slide, idx, false);
+      if (idx === 0) attachExtras(chrome);
       const formatted = pagePoints
         .map((pt) => {
           const prefix = slide.pointsStyle === 'numbers' ? `${runningNumber++}. ` : '• ';
@@ -314,116 +592,66 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
         chrome.texts.push({
           x: SLIDE_MARGIN_X,
           y: chrome.bodyTop,
-          width: SLIDE_CONTENT_WIDTH,
+          width: idx === 0 ? contentW : SLIDE_CONTENT_WIDTH,
           height: maxH,
           text: formatted,
           fontSize: fitted.fontSize,
-          color: ink,
-          fontFamily: slide.design.fontFamily,
-          align: 'left',
+          color: cColor,
+          fontFamily: cFont,
+          bold: cBold,
+          italic: cItalic,
+          underline: cUnderline,
+          align: cAlign,
         });
       }
-      return {
-        sourceSlideId: slide.id,
-        continuationIndex: idx,
-        totalParts: fitted.pages.length,
-        backgroundColor: bg,
-        rects: chrome.rects,
-        texts: chrome.texts,
-        images: [],
-      };
+      return makeDraft(idx, fitted.pages.length, chrome);
     });
   }
 
   // 3. PARAGRAPH
   if (slide.layout === 'paragraph') {
-    const firstChrome = buildChrome(slide, 0, false);
-    const maxH = firstChrome.bodyBottom - firstChrome.bodyTop;
-    const content = slide.paragraph.trim();
-    if (!content) {
-      return [
-        {
-          sourceSlideId: slide.id,
-          continuationIndex: 0,
-          totalParts: 1,
-          backgroundColor: bg,
-          rects: firstChrome.rects,
-          texts: firstChrome.texts,
-          images: [],
-        },
-      ];
+    const maxH = Math.max(120, firstChrome.bodyBottom - firstChrome.bodyTop);
+    const fitted = fitProse(slide.paragraph, contentW, maxH, styles.content);
+    if (fitted.pages.length === 0) {
+      attachExtras(firstChrome);
+      return [makeDraft(0, 1, firstChrome)];
     }
 
-    let fontSize = BODY_MAX_FONT;
-    let fitted = false;
-    for (let fs = BODY_MAX_FONT; fs >= BODY_MIN_FONT; fs -= 2) {
-      if (heightForText(content, SLIDE_CONTENT_WIDTH, fs) <= maxH) {
-        fontSize = fs;
-        fitted = true;
-        break;
-      }
-    }
-    const pages = fitted
-      ? [content]
-      : paginateTextChunks(splitIntoSentences(content), SLIDE_CONTENT_WIDTH, maxH, BODY_MIN_FONT, ' ');
-    if (!fitted) fontSize = BODY_MIN_FONT;
-
-    return pages.map((pageText, idx) => {
+    return fitted.pages.map((pageText, idx) => {
       const chrome = buildChrome(slide, idx, false);
+      if (idx === 0) attachExtras(chrome);
       chrome.texts.push({
         x: SLIDE_MARGIN_X,
         y: chrome.bodyTop,
-        width: SLIDE_CONTENT_WIDTH,
+        width: idx === 0 ? contentW : SLIDE_CONTENT_WIDTH,
         height: maxH,
         text: pageText,
-        fontSize,
-        color: ink,
-        fontFamily: slide.design.fontFamily,
-        align: 'left',
+        fontSize: fitted.fontSize,
+        color: cColor,
+        fontFamily: cFont,
+        bold: cBold,
+        italic: cItalic,
+        underline: cUnderline,
+        align: cAlign,
       });
-      return {
-        sourceSlideId: slide.id,
-        continuationIndex: idx,
-        totalParts: pages.length,
-        backgroundColor: bg,
-        rects: chrome.rects,
-        texts: chrome.texts,
-        images: [],
-      };
+      return makeDraft(idx, fitted.pages.length, chrome);
     });
   }
 
   // 4. TWO COLUMNS
   if (slide.layout === 'two-columns') {
-    const firstChrome = buildChrome(slide, 0, false);
     const gap = 80;
-    const colW = Math.floor((SLIDE_CONTENT_WIDTH - gap) / 2);
+    const colW = Math.floor((contentW - gap) / 2);
     const colHeaderH = 68;
-    const maxBodyH = firstChrome.bodyBottom - firstChrome.bodyTop - colHeaderH;
-
-    let fs = BODY_MAX_FONT;
-    let leftPages = [slide.colLeftBody.trim()];
-    let rightPages = [slide.colRightBody.trim()];
-    let fits = false;
-    for (let tryFs = BODY_MAX_FONT; tryFs >= BODY_MIN_FONT; tryFs -= 2) {
-      if (
-        heightForText(leftPages[0] ?? '', colW, tryFs) <= maxBodyH &&
-        heightForText(rightPages[0] ?? '', colW, tryFs) <= maxBodyH
-      ) {
-        fs = tryFs;
-        fits = true;
-        break;
-      }
-    }
-    if (!fits) {
-      fs = BODY_MIN_FONT;
-      leftPages = paginateTextChunks(splitIntoSentences(slide.colLeftBody), colW, maxBodyH, fs, ' ');
-      rightPages = paginateTextChunks(splitIntoSentences(slide.colRightBody), colW, maxBodyH, fs, ' ');
-    }
-    const totalParts = Math.max(1, leftPages.length, rightPages.length);
+    const maxBodyH = Math.max(120, firstChrome.bodyBottom - firstChrome.bodyTop - colHeaderH);
+    const leftFit = fitProse(slide.colLeftBody, colW, maxBodyH, styles.content);
+    const rightFit = fitProse(slide.colRightBody, colW, maxBodyH, styles.content);
+    const fs = Math.min(leftFit.fontSize, rightFit.fontSize);
+    const totalParts = Math.max(1, leftFit.pages.length, rightFit.pages.length);
 
     return Array.from({ length: totalParts }, (_, idx) => {
       const chrome = buildChrome(slide, idx, false);
+      if (idx === 0) attachExtras(chrome);
       const lx = SLIDE_MARGIN_X;
       const rx = SLIDE_MARGIN_X + colW + gap;
       if (slide.colLeftHeading.trim()) {
@@ -434,9 +662,10 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
           height: colHeaderH,
           text: slide.colLeftHeading.trim(),
           fontSize: 40,
-          color: ink,
-          fontFamily: slide.design.fontFamily,
+          color: cColor,
+          fontFamily: cFont,
           bold: true,
+          align: cAlign,
         });
       }
       if (slide.colRightHeading.trim()) {
@@ -447,74 +676,61 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
           height: colHeaderH,
           text: slide.colRightHeading.trim(),
           fontSize: 40,
-          color: ink,
-          fontFamily: slide.design.fontFamily,
+          color: cColor,
+          fontFamily: cFont,
           bold: true,
+          align: cAlign,
         });
       }
-      if (leftPages[idx]) {
+      if (leftFit.pages[idx]) {
         chrome.texts.push({
           x: lx,
           y: chrome.bodyTop + colHeaderH,
           width: colW,
           height: maxBodyH,
-          text: leftPages[idx],
+          text: leftFit.pages[idx],
           fontSize: fs,
-          color: ink,
-          fontFamily: slide.design.fontFamily,
+          color: cColor,
+          fontFamily: cFont,
+          bold: cBold,
+          italic: cItalic,
+          underline: cUnderline,
+          align: cAlign,
         });
       }
-      if (rightPages[idx]) {
+      if (rightFit.pages[idx]) {
         chrome.texts.push({
           x: rx,
           y: chrome.bodyTop + colHeaderH,
           width: colW,
           height: maxBodyH,
-          text: rightPages[idx],
+          text: rightFit.pages[idx],
           fontSize: fs,
-          color: ink,
-          fontFamily: slide.design.fontFamily,
+          color: cColor,
+          fontFamily: cFont,
+          bold: cBold,
+          italic: cItalic,
+          underline: cUnderline,
+          align: cAlign,
         });
       }
-      return {
-        sourceSlideId: slide.id,
-        continuationIndex: idx,
-        totalParts,
-        backgroundColor: bg,
-        rects: chrome.rects,
-        texts: chrome.texts,
-        images: [],
-      };
+      return makeDraft(idx, totalParts, chrome);
     });
   }
 
   // 5. IMAGE WITH TEXT
   if (slide.layout === 'image-text') {
-    const firstChrome = buildChrome(slide, 0, false);
     const gap = 72;
-    const maxH = firstChrome.bodyBottom - firstChrome.bodyTop;
+    const maxH = Math.max(120, firstChrome.bodyBottom - firstChrome.bodyTop);
     const hasImg = Boolean(slide.image);
-    const imgColW = hasImg ? Math.floor((SLIDE_CONTENT_WIDTH - gap) * 0.48) : 0;
-    const textColW = hasImg ? SLIDE_CONTENT_WIDTH - gap - imgColW : SLIDE_CONTENT_WIDTH;
-    const content = slide.imageText.trim();
-
-    let fs = BODY_MAX_FONT;
-    let fitted = false;
-    for (let tryFs = BODY_MAX_FONT; tryFs >= BODY_MIN_FONT; tryFs -= 2) {
-      if (heightForText(content, textColW, tryFs) <= maxH) {
-        fs = tryFs;
-        fitted = true;
-        break;
-      }
-    }
-    const pages = fitted
-      ? [content]
-      : paginateTextChunks(splitIntoSentences(content), textColW, maxH, BODY_MIN_FONT, ' ');
-    if (!fitted) fs = BODY_MIN_FONT;
+    const imgColW = hasImg ? Math.floor((contentW - gap) * 0.48) : 0;
+    const textColW = hasImg ? contentW - gap - imgColW : contentW;
+    const fitted = fitProse(slide.imageText, textColW, maxH, styles.content);
+    const pages = fitted.pages.length > 0 ? fitted.pages : [''];
 
     return pages.map((pageText, idx) => {
       const chrome = buildChrome(slide, idx, false);
-      const images: ResolvedImageBlock[] = [];
+      if (idx === 0) attachExtras(chrome);
       const textX =
         hasImg && slide.imageSide === 'left'
           ? SLIDE_MARGIN_X + imgColW + gap
@@ -533,13 +749,14 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
             ? SLIDE_MARGIN_X + (imgColW - iw) / 2
             : SLIDE_MARGIN_X + textColW + gap + (imgColW - iw) / 2;
         const imgY = chrome.bodyTop + (maxH - ih) / 2;
-        images.push({
+        chrome.images.push({
           x: Math.round(imgX),
           y: Math.round(imgY),
           width: Math.round(iw),
           height: Math.round(ih),
           assetId: slide.image.assetId,
           alt: slide.image.alt,
+          crop: slide.image.crop,
         });
       }
 
@@ -550,52 +767,56 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
           width: textColW,
           height: maxH,
           text: pageText,
-          fontSize: fs,
-          color: ink,
-          fontFamily: slide.design.fontFamily,
+          fontSize: fitted.fontSize,
+          color: cColor,
+          fontFamily: cFont,
+          bold: cBold,
+          italic: cItalic,
+          underline: cUnderline,
+          align: cAlign,
         });
       }
 
-      return {
-        sourceSlideId: slide.id,
-        continuationIndex: idx,
-        totalParts: pages.length,
-        backgroundColor: bg,
-        rects: chrome.rects,
-        texts: chrome.texts,
-        images,
-      };
+      return makeDraft(idx, pages.length, chrome);
     });
   }
 
   // 6. TABLE (splits cleanly between data rows, repeating header row on continuation slides!)
-  const firstChrome = buildChrome(slide, 0, false);
-  const maxH = firstChrome.bodyBottom - firstChrome.bodyTop;
+  const maxH = Math.max(120, firstChrome.bodyBottom - firstChrome.bodyTop);
   const rawRows = slide.table.rows;
   const colCount = Math.max(1, ...rawRows.map((r) => r.length));
-  const colW = Math.floor(SLIDE_CONTENT_WIDTH / colCount);
+  const colW = Math.floor(contentW / colCount);
   const headerRow = slide.table.hasHeader && rawRows.length > 0 ? rawRows[0] : null;
   const dataRows = headerRow ? rawRows.slice(1) : rawRows;
 
   const rowHeightFor = (row: readonly string[], fs: number) => {
     const innerW = Math.max(60, colW - 28);
-    const maxCellH = Math.max(...row.map((cell) => heightForText(cell, innerW, fs, true)), fs * LINE_HEIGHT);
+    const maxCellH = Math.max(
+      ...row.map((cell) => heightForText(cell, innerW, fs, true)),
+      fs * LINE_HEIGHT,
+    );
     return Math.ceil(maxCellH + 28);
   };
 
-  let fs = TABLE_MAX_FONT;
-  let fitsSingle = false;
-  for (let tryFs = TABLE_MAX_FONT; tryFs >= TABLE_MIN_FONT; tryFs -= 2) {
-    const totalH =
-      (headerRow ? rowHeightFor(headerRow, tryFs) : 0) +
-      dataRows.reduce((s, r) => s + rowHeightFor(r, tryFs), 0);
-    if (totalH <= maxH) {
-      fs = tryFs;
-      fitsSingle = true;
-      break;
+  let fs =
+    !styles.content.autoSize && styles.content.fontSize
+      ? Math.max(12, Math.min(200, Math.round(styles.content.fontSize)))
+      : TABLE_MAX_FONT;
+
+  if (styles.content.autoSize) {
+    let fitsSingle = false;
+    for (let tryFs = TABLE_MAX_FONT; tryFs >= TABLE_MIN_FONT; tryFs -= 2) {
+      const totalH =
+        (headerRow ? rowHeightFor(headerRow, tryFs) : 0) +
+        dataRows.reduce((s, r) => s + rowHeightFor(r, tryFs), 0);
+      if (totalH <= maxH) {
+        fs = tryFs;
+        fitsSingle = true;
+        break;
+      }
     }
+    if (!fitsSingle) fs = TABLE_MIN_FONT;
   }
-  if (!fitsSingle) fs = TABLE_MIN_FONT;
 
   const headerH = headerRow ? rowHeightFor(headerRow, fs) : 0;
   const rowPages: string[][][] = [];
@@ -613,14 +834,16 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
   }
   if (curRows.length > 0 || rowPages.length === 0) rowPages.push(curRows);
 
+  const bodyInk = getReadableDefaultInk(bg);
   const headerFill = slide.headline.showBar ? slide.headline.barColor : slide.design.accentColor;
   const headerInk = getReadableDefaultInk(headerFill);
-  const cellBorder = ink === '#FFFFFF' ? 'rgba(255,255,255,0.35)' : '#CBD5E1';
-  const bodyFill = ink === '#FFFFFF' ? 'rgba(255,255,255,0.06)' : '#FFFFFF';
-  const altFill = ink === '#FFFFFF' ? 'rgba(255,255,255,0.12)' : '#F8FAFC';
+  const cellBorder = bodyInk === '#FFFFFF' ? '#475569' : '#CBD5E1';
+  const bodyFill = bodyInk === '#FFFFFF' ? '#1E293B' : '#FFFFFF';
+  const altFill = bodyInk === '#FFFFFF' ? '#273449' : '#F8FAFC';
 
   return rowPages.map((pageDataRows, idx) => {
     const chrome = buildChrome(slide, idx, false);
+    if (idx === 0) attachExtras(chrome);
     const allRows = headerRow ? [headerRow, ...pageDataRows] : pageDataRows;
     let y = chrome.bodyTop;
 
@@ -647,25 +870,19 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
             height: Math.max(30, rh - 20),
             text: cellText,
             fontSize: fs,
-            color: isHeader ? headerInk : ink,
-            fontFamily: slide.design.fontFamily,
-            bold: isHeader,
-            align: 'left',
+            color: isHeader ? headerInk : cColor,
+            fontFamily: cFont,
+            bold: isHeader || cBold,
+            italic: isHeader ? false : cItalic,
+            underline: isHeader ? false : cUnderline,
+            align: cAlign,
           });
         }
       }
       y += rh;
     });
 
-    return {
-      sourceSlideId: slide.id,
-      continuationIndex: idx,
-      totalParts: rowPages.length,
-      backgroundColor: bg,
-      rects: chrome.rects,
-      texts: chrome.texts,
-      images: [],
-    };
+    return makeDraft(idx, rowPages.length, chrome);
   });
 }
 
@@ -674,7 +891,50 @@ export function resolveDeckSlides(deck: SlideDeck): ResolvedSlide[] {
   for (const slide of deck.slides) {
     out.push(...resolveSingleSlide(slide));
   }
-  return out;
+  const totalDeckPages = out.length;
+  return out.map((rs, idx) => {
+    const pageNumber = idx + 1;
+    const source = deck.slides.find((s) => s.id === rs.sourceSlideId);
+    const extras = source?.extras;
+    const texts = [...rs.texts];
+    if (extras && source) {
+      const footerInk = getReadableDefaultInk(rs.backgroundColor);
+      const footerText = extras.footerText.trim();
+      const showNum = extras.showPageNumbers;
+      const logoLeft = extras.logo?.corner === 'bottom-left';
+      const logoRight = extras.logo?.corner === 'bottom-right';
+      const leftPad = logoLeft ? 260 : SLIDE_MARGIN_X;
+      const rightPad = logoRight ? 260 : SLIDE_MARGIN_X;
+      if (footerText) {
+        texts.push({
+          x: leftPad,
+          y: DEFAULT_SLIDE_HEIGHT - 74,
+          width: Math.max(200, DEFAULT_SLIDE_WIDTH - leftPad - rightPad - 120),
+          height: 44,
+          text: footerText,
+          fontSize: 22,
+          color: footerInk,
+          fontFamily: source.design.fontFamily,
+          align: 'left',
+        });
+      }
+      if (showNum) {
+        texts.push({
+          x: DEFAULT_SLIDE_WIDTH - rightPad - 120,
+          y: DEFAULT_SLIDE_HEIGHT - 74,
+          width: 120,
+          height: 44,
+          text: `${pageNumber} / ${totalDeckPages}`,
+          fontSize: 22,
+          color: footerInk,
+          fontFamily: source.design.fontFamily,
+          bold: true,
+          align: 'right',
+        });
+      }
+    }
+    return { ...rs, pageNumber, totalDeckPages, texts };
+  });
 }
 
 /**
@@ -700,10 +960,32 @@ export function convertResolvedSlidesToSmartboard(
         scaleX: 1,
         scaleY: 1,
         opacity: 1,
-        color: r.strokeColor && /^#[0-9a-fA-F]{6}$/.test(r.strokeColor) ? r.strokeColor : r.fillColor,
+        color:
+          r.strokeColor && /^#[0-9a-fA-F]{6}$/.test(r.strokeColor)
+            ? r.strokeColor
+            : r.fillColor,
         strokeWidth: r.strokeWidth ?? 2,
         fillColor: r.fillColor,
         fillOpacity: 1,
+      };
+      elements.push(shape);
+    }
+
+    for (const s of rs.shapes) {
+      const shape: ShapeElement = {
+        id: createId(),
+        type: 'shape',
+        shape: s.shape,
+        x: s.x,
+        y: s.y,
+        width: s.width,
+        height: s.height,
+        rotation: 0,
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 1,
+        color: s.color,
+        strokeWidth: s.strokeWidth,
       };
       elements.push(shape);
     }
@@ -722,6 +1004,7 @@ export function convertResolvedSlidesToSmartboard(
         scaleY: 1,
         opacity: 1,
         alt: img.alt,
+        crop: img.crop,
       };
       elements.push(imgEl);
     }
@@ -743,6 +1026,8 @@ export function convertResolvedSlidesToSmartboard(
         color: t.color,
         fontFamily: t.fontFamily,
         bold: t.bold,
+        italic: t.italic,
+        underline: t.underline,
         align: t.align ?? 'left',
       };
       elements.push(txtEl);

@@ -1,6 +1,7 @@
 import {
   AlignLeft,
   Columns2,
+  Crop,
   Heading1,
   ImagePlus,
   List,
@@ -12,13 +13,18 @@ import {
 import { useRef, useState, type ChangeEvent } from 'react';
 import { saveImageAsset } from '../core/persistence/assets';
 import { processImageFile } from '../features/images/imageProcessor';
+import { getReadableDefaultInk } from '../shared/tokens/contrast';
 import { Button } from '../shared/ui';
 import { cn } from '../shared/utils/cn';
-import type { ContentLayoutType, MakerSlide } from './types';
+import { getSlideTextStyles } from './layoutEngine';
+import { TextStyleSection } from './TextStyleSection';
+import type { ContentLayoutType, MakerSlide, MakerTextStyle } from './types';
 
 export interface StepContentProps {
   slide: MakerSlide;
   onUpdate: (patch: Partial<MakerSlide>) => void;
+  onApplyTextStyleToAll: (region: 'content', style: MakerTextStyle) => void;
+  onOpenCropImage?: () => void;
 }
 
 const LAYOUT_OPTIONS: readonly {
@@ -34,10 +40,16 @@ const LAYOUT_OPTIONS: readonly {
   { id: 'table', label: 'Table', Icon: Table2 },
 ];
 
-export function StepContent({ slide, onUpdate }: StepContentProps) {
+export function StepContent({
+  slide,
+  onUpdate,
+  onApplyTextStyleToAll,
+  onOpenCropImage,
+}: StepContentProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const styles = getSlideTextStyles(slide);
 
   const handleImagePick = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -318,9 +330,17 @@ export function StepContent({ slide, onUpdate }: StepContentProps) {
               <span>{uploading ? 'Adding image…' : slide.image ? 'Change image' : 'Choose image'}</span>
             </Button>
             {slide.image ? (
-              <Button variant="ghost" onClick={() => onUpdate({ image: null })}>
-                Remove image
-              </Button>
+              <>
+                {onOpenCropImage ? (
+                  <Button variant="secondary" onClick={onOpenCropImage}>
+                    <Crop className="h-4 w-4" aria-hidden="true" />
+                    <span>Crop</span>
+                  </Button>
+                ) : null}
+                <Button variant="ghost" onClick={() => onUpdate({ image: null })}>
+                  Remove image
+                </Button>
+              </>
             ) : null}
             <div className="ml-auto flex gap-1">
               {(['left', 'right'] as const).map((side) => (
@@ -438,6 +458,26 @@ export function StepContent({ slide, onUpdate }: StepContentProps) {
             </table>
           </div>
         </div>
+      ) : null}
+
+      {slide.layout !== 'title' ? (
+        <TextStyleSection
+          label="Content"
+          testId="style-toggle-content"
+          style={styles.content}
+          fallbackFontFamily={slide.design.fontFamily}
+          fallbackFontSize={slide.layout === 'table' ? 30 : 44}
+          fallbackColor={getReadableDefaultInk(slide.design.backgroundColor)}
+          fallbackAlign="left"
+          backgroundColor={slide.design.backgroundColor}
+          onChange={(patch) =>
+            onUpdate({ textStyles: { ...styles, content: { ...styles.content, ...patch } } })
+          }
+          onApplyToAll={() => onApplyTextStyleToAll('content', styles.content)}
+          onResetToTheme={() =>
+            onUpdate({ textStyles: { ...styles, content: { autoSize: true } } })
+          }
+        />
       ) : null}
     </div>
   );

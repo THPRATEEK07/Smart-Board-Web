@@ -10,7 +10,11 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { TextFontId } from '../../core/model';
-import { getVisibleInkSwatches } from '../../shared/tokens/contrast';
+import {
+  getContrastRatio,
+  getVisibleInkSwatches,
+} from '../../shared/tokens/contrast';
+import { INK_SWATCHES } from '../../shared/tokens/palette';
 import { cn } from '../../shared/utils/cn';
 import {
   ensureAllPreviewFontsLoaded,
@@ -39,8 +43,15 @@ export interface TextFormatToolbarProps {
   align: 'left' | 'center' | 'right';
   backgroundColor: string;
   onChange: (patch: TextStylePatch) => void;
+  /** Optional: show Auto size toggle (used by Create slides). */
+  autoSize?: boolean;
+  onToggleAutoSize?: (next: boolean) => void;
+  /** Optional: show all swatches + warn clearly if chosen colour has low contrast. */
+  warnLowContrast?: boolean;
   className?: string;
 }
+
+const READABILITY_WARNING_RATIO = 3.0;
 
 export function TextFormatToolbar({
   fontSize,
@@ -52,12 +63,17 @@ export function TextFormatToolbar({
   align,
   backgroundColor,
   onChange,
+  autoSize,
+  onToggleAutoSize,
+  warnLowContrast = false,
   className,
 }: TextFormatToolbarProps) {
   const [fontOpen, setFontOpen] = useState(false);
   const [draftSize, setDraftSize] = useState<string | null>(null);
   const sizeText = draftSize ?? String(Math.round(fontSize));
-  const visibleSwatches = getVisibleInkSwatches(backgroundColor);
+  const swatches = warnLowContrast ? INK_SWATCHES : getVisibleInkSwatches(backgroundColor);
+  const contrastRatio = getContrastRatio(color, backgroundColor);
+  const isHardToRead = warnLowContrast && contrastRatio < READABILITY_WARNING_RATIO;
 
   useEffect(() => {
     if (fontOpen) {
@@ -280,7 +296,7 @@ export function TextFormatToolbar({
 
       {/* Row 3: Contrast-safe large colour swatches + custom colour */}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
-        {visibleSwatches.map((swatch) => {
+        {swatches.map((swatch) => {
           const active = swatch.hex.toLowerCase() === color.toLowerCase();
           return (
             <button
@@ -312,7 +328,29 @@ export function TextFormatToolbar({
             className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
           />
         </label>
+
+        {onToggleAutoSize ? (
+          <label className="ml-auto inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-surface-muted px-2.5 text-xs font-bold text-ink">
+            <input
+              type="checkbox"
+              data-testid="text-auto-size-toggle"
+              checked={Boolean(autoSize)}
+              onChange={(e) => onToggleAutoSize(e.target.checked)}
+            />
+            <span>Auto size</span>
+          </label>
+        ) : null}
       </div>
+
+      {isHardToRead ? (
+        <p
+          role="alert"
+          data-testid="text-contrast-warning"
+          className="m-0 rounded-md border border-warning/40 bg-warning-soft px-2.5 py-1.5 text-xs font-bold text-warning"
+        >
+          This colour is hard to read on the background. Try a darker or lighter colour.
+        </p>
+      ) : null}
     </div>
   );
 }

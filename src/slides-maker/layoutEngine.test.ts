@@ -130,4 +130,92 @@ describe('Create slides automatic layout engine', () => {
     const parsed = parseProjectDocument(project);
     expect(parsed.ok).toBe(true);
   });
+
+  it('keeps long wrapping heading & sub-heading clear of content and repeats sub-heading on (continued) slides', () => {
+    const deck = createDefaultSlideDeck();
+    deck.slides = [
+      createDefaultMakerSlide({
+        layout: 'points',
+        headline: {
+          showBar: true,
+          barColor: '#2563EB',
+          text: 'Very long lesson heading that definitely wraps onto two lines for classroom visibility',
+          subHeading: 'Class 9 Science — Chapter 6: Tissues and Organ Systems',
+        },
+        points: Array.from(
+          { length: 20 },
+          (_, i) => `Point ${i + 1}: important classroom note about cells and tissues.`,
+        ),
+      }),
+    ];
+
+    const resolved = resolveDeckSlides(deck);
+    expect(resolved.length).toBeGreaterThan(1);
+    for (const slide of resolved) {
+      const heading = slide.texts[0];
+      const sub = slide.texts[1];
+      const body = slide.texts[2];
+      expect(sub?.text).toBe('Class 9 Science — Chapter 6: Tissues and Organ Systems');
+      // Zero overlap between heading, sub-heading, and body!
+      if (heading && sub) {
+        expect(sub.y).toBeGreaterThanOrEqual(heading.y + heading.height - 4);
+      }
+      if (sub && body) {
+        expect(body.y).toBeGreaterThanOrEqual(sub.y + sub.height - 4);
+      }
+    }
+  });
+
+  it('respects fixed manual font size (autoSize: false) and splits instead of shrinking', () => {
+    const deck = createDefaultSlideDeck();
+    deck.slides = [
+      createDefaultMakerSlide({
+        layout: 'points',
+        headline: { showBar: true, barColor: '#1E7A46', text: 'Fixed size test' },
+        textStyles: {
+          heading: { autoSize: true },
+          subHeading: { autoSize: true },
+          content: {
+            autoSize: false,
+            fontSize: 64,
+            fontFamily: 'lora',
+            bold: true,
+            italic: true,
+            underline: true,
+            align: 'center',
+            color: '#1D5CD7',
+          },
+        },
+        points: [
+          'First big point',
+          'Second big point',
+          'Third big point',
+          'Fourth big point',
+          'Fifth big point',
+          'Sixth big point',
+          'Seventh big point',
+        ],
+      }),
+    ];
+
+    const resolved = resolveDeckSlides(deck);
+    expect(resolved.length).toBeGreaterThan(1);
+    for (const s of resolved) {
+      const body = s.texts.find((t) => t.text.includes('•'));
+      expect(body?.fontSize).toBe(64);
+      expect(body?.fontFamily).toBe('lora');
+      expect(body?.bold).toBe(true);
+      expect(body?.italic).toBe(true);
+      expect(body?.underline).toBe(true);
+      expect(body?.align).toBe('center');
+      expect(body?.color).toBe('#1D5CD7');
+    }
+
+    const smart = convertResolvedSlidesToSmartboard(resolved);
+    const firstBody = smart[0]?.elements.find((e) => e.type === 'text' && e.text.includes('•'));
+    expect(firstBody?.type === 'text' && firstBody.fontSize).toBe(64);
+    expect(firstBody?.type === 'text' && firstBody.fontFamily).toBe('lora');
+    expect(firstBody?.type === 'text' && firstBody.italic).toBe(true);
+    expect(firstBody?.type === 'text' && firstBody.underline).toBe(true);
+  });
 });

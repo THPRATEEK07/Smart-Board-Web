@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getAssetUrl } from '../core/persistence/assets';
+import { ShapeSvgThumbnail } from '../features/shapes/ShapeSvgThumbnail';
 import {
   ensureFontsForTextElement,
   resolveFontFamilyCss,
@@ -17,7 +18,7 @@ export function SlidePreviewSvg({ slide, className }: SlidePreviewSvgProps) {
 
   useEffect(() => {
     let active = true;
-    const ids = slide.images.map((i) => i.assetId);
+    const ids = Array.from(new Set(slide.images.map((i) => i.assetId)));
     if (ids.length === 0) return;
     void Promise.all(
       ids.map(async (id) => ({ id, url: await getAssetUrl(id) })),
@@ -62,9 +63,56 @@ export function SlidePreviewSvg({ slide, className }: SlidePreviewSvgProps) {
         />
       ))}
 
+      {slide.shapes.map((s, idx) => (
+        <ShapeSvgThumbnail
+          key={`s-${idx}`}
+          backgroundColor={slide.backgroundColor}
+          element={{
+            id: `preview-shape-${idx}`,
+            type: 'shape',
+            shape: s.shape,
+            x: s.x,
+            y: s.y,
+            width: s.width,
+            height: s.height,
+            rotation: 0,
+            scaleX: 1,
+            scaleY: 1,
+            opacity: 1,
+            color: s.color,
+            strokeWidth: s.strokeWidth,
+          }}
+        />
+      ))}
+
       {slide.images.map((img, idx) => {
         const href = imageUrls[img.assetId];
         if (!href) return null;
+        if (img.crop) {
+          const c = img.crop;
+          const fullW = img.width / Math.max(0.01, c.width);
+          const fullH = img.height / Math.max(0.01, c.height);
+          return (
+            <svg
+              key={`i-${idx}`}
+              x={img.x}
+              y={img.y}
+              width={img.width}
+              height={img.height}
+              viewBox={`0 0 ${img.width} ${img.height}`}
+              overflow="hidden"
+            >
+              <image
+                href={href}
+                x={-c.x * fullW}
+                y={-c.y * fullH}
+                width={fullW}
+                height={fullH}
+                preserveAspectRatio="none"
+              />
+            </svg>
+          );
+        }
         return (
           <image
             key={`i-${idx}`}
@@ -97,6 +145,8 @@ export function SlidePreviewSvg({ slide, className }: SlidePreviewSvgProps) {
             fill={t.color}
             fontSize={t.fontSize}
             fontWeight={t.bold ? 'bold' : 'normal'}
+            fontStyle={t.italic ? 'italic' : 'normal'}
+            textDecoration={t.underline ? 'underline' : undefined}
             fontFamily={resolveFontFamilyCss(t.fontFamily)}
             textAnchor={anchor}
           >

@@ -1,6 +1,6 @@
-import type { TextFontId } from '../core/model';
+import type { ImageCrop, ShapeKind, TextFontId } from '../core/model';
 
-export type MakerStep = 1 | 2 | 3;
+export type MakerStep = 1 | 2 | 3 | 4;
 
 export type ContentLayoutType =
   | 'title'
@@ -11,6 +11,25 @@ export type ContentLayoutType =
   | 'table';
 
 export type PointsStyle = 'bullets' | 'numbers';
+
+export type LogoCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+export interface MakerTextStyle {
+  fontFamily?: TextFontId;
+  fontSize?: number;
+  autoSize: boolean;
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  align?: 'left' | 'center' | 'right';
+}
+
+export interface SlideTextStyles {
+  heading: MakerTextStyle;
+  subHeading: MakerTextStyle;
+  content: MakerTextStyle;
+}
 
 export interface SlideDesign {
   themeId: string;
@@ -23,6 +42,7 @@ export interface SlideHeadline {
   showBar: boolean;
   barColor: string;
   text: string;
+  subHeading?: string;
 }
 
 export interface SlideImageRef {
@@ -30,6 +50,7 @@ export interface SlideImageRef {
   width: number;
   height: number;
   alt: string;
+  crop?: ImageCrop;
 }
 
 export interface TableContent {
@@ -37,11 +58,39 @@ export interface TableContent {
   hasHeader: boolean;
 }
 
+export interface SlideLogoConfig {
+  assetId: string;
+  width: number;
+  height: number;
+  corner: LogoCorner;
+}
+
+export interface SlideExtraItem {
+  id: string;
+  kind: 'image' | 'text' | 'shape';
+  assetId?: string;
+  width: number;
+  height: number;
+  alt?: string;
+  crop?: ImageCrop;
+  text?: string;
+  shape?: ShapeKind;
+  color?: string;
+}
+
+export interface SlideExtras {
+  logo: SlideLogoConfig | null;
+  showPageNumbers: boolean;
+  footerText: string;
+  items: SlideExtraItem[];
+}
+
 export interface MakerSlide {
   id: string;
   design: SlideDesign;
   headline: SlideHeadline;
   layout: ContentLayoutType;
+  textStyles?: SlideTextStyles;
   // Content fields (preserved when switching layout so teachers never lose typed text)
   titleSubtitle: string;
   paragraph: string;
@@ -55,12 +104,14 @@ export interface MakerSlide {
   imageSide: 'left' | 'right';
   imageText: string;
   table: TableContent;
+  extras?: SlideExtras;
 }
 
 export interface SlideDeck {
   id: string;
   title: string;
   slides: MakerSlide[];
+  updatedAt?: number;
 }
 
 export interface ResolvedTextBlock {
@@ -73,6 +124,8 @@ export interface ResolvedTextBlock {
   color: string;
   fontFamily: TextFontId;
   bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
   align?: 'left' | 'center' | 'right';
 }
 
@@ -86,6 +139,16 @@ export interface ResolvedRectBlock {
   strokeWidth?: number;
 }
 
+export interface ResolvedShapeBlock {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  shape: ShapeKind;
+  color: string;
+  strokeWidth: number;
+}
+
 export interface ResolvedImageBlock {
   x: number;
   y: number;
@@ -93,18 +156,22 @@ export interface ResolvedImageBlock {
   height: number;
   assetId: string;
   alt: string;
+  crop?: ImageCrop;
 }
 
 /**
  * Fully resolved 1920×1080 slide produced by the automatic layout engine.
- * Used identically for the live preview AND for converting to editable Smartboard elements.
+ * Used identically for the live preview, Smartboard conversion, and exports.
  */
 export interface ResolvedSlide {
   sourceSlideId: string;
   continuationIndex: number; // 0 = first slide, 1+ = "(continued)"
   totalParts: number;
+  pageNumber: number;
+  totalDeckPages: number;
   backgroundColor: string;
   rects: ResolvedRectBlock[];
+  shapes: ResolvedShapeBlock[];
   texts: ResolvedTextBlock[];
   images: ResolvedImageBlock[];
 }

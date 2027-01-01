@@ -1,16 +1,29 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { getLayoutMode } from '../shared/hooks/useLayoutMode';
+import { getLayoutMode, isLandscapePhoneViewport } from '../shared/hooks/useLayoutMode';
 import { AppShell } from './AppShell';
 
 describe('AppShell layouts', () => {
-  it('picks desktop, tablet, and phone breakpoints accurately', () => {
+  it('picks desktop, tablet, and phone breakpoints accurately (incl. landscape phones)', () => {
     expect(getLayoutMode(1440)).toBe('desktop');
     expect(getLayoutMode(1200)).toBe('desktop');
     expect(getLayoutMode(820)).toBe('tablet');
     expect(getLayoutMode(768)).toBe('tablet');
     expect(getLayoutMode(390)).toBe('phone');
+
+    // Landscape phones -> phone
+    expect(getLayoutMode(800, 360, true)).toBe('phone');
+    expect(getLayoutMode(915, 412, true)).toBe('phone');
+    expect(isLandscapePhoneViewport(800, 360, true)).toBe(true);
+    expect(isLandscapePhoneViewport(915, 412, true)).toBe(true);
+
+    // Real tablets & desktops stay unaffected!
+    expect(getLayoutMode(1024, 768, true)).toBe('tablet');
+    expect(getLayoutMode(820, 1180, true)).toBe('tablet');
+    expect(getLayoutMode(1440, 900, false)).toBe('desktop');
+    expect(isLandscapePhoneViewport(1024, 768, true)).toBe(false);
+    expect(isLandscapePhoneViewport(390, 844, true)).toBe(false);
   });
 
   it('shows persistent sidebars on desktop and allows hiding options', async () => {

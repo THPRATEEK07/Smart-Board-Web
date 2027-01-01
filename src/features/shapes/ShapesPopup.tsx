@@ -36,7 +36,7 @@ export function ShapesPopup({
       if (target instanceof Node && ref.current?.contains(target)) return;
       if (
         target instanceof Element &&
-        target.closest('[data-testid="floating-control-bar"]')
+        target.closest('[data-testid="floating-control-bar"], [data-testid="landscape-tool-strip"]')
       ) {
         return;
       }
@@ -63,7 +63,7 @@ export function ShapesPopup({
       role="dialog"
       aria-label="Shapes"
       data-testid="shapes-popup"
-      className="w-[24rem] max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-surface p-3 shadow-lg"
+      className="flex max-h-[calc(100dvh-3.75rem)] w-[24rem] max-w-[calc(100vw-4.5rem)] flex-col overflow-hidden rounded-lg border border-border bg-surface p-3 shadow-lg"
       style={{ zIndex: 'var(--sb-z-sheet)' }}
     >
       <div
@@ -94,7 +94,7 @@ export function ShapesPopup({
         })}
       </div>
 
-      <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto pr-0.5">
+      <div className="grid min-h-0 max-h-72 flex-1 grid-cols-3 gap-2 overflow-y-auto pr-0.5">
         {items.map((item) => {
           const pad = 36;
           return (

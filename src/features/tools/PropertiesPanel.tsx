@@ -25,6 +25,9 @@ export interface PropertiesPanelProps {
   onOpenMaths?: () => void;
   onOpenExport?: () => void;
   onOpenHelp?: () => void;
+  zoomPercent?: number;
+  onZoomStep?: (factor: number) => void;
+  onResetScreen?: () => void;
   buttonSize?: 'normal' | 'large';
   onChangeButtonSize?: (size: 'normal' | 'large') => void;
   onSaveCopy?: () => void;
@@ -43,6 +46,9 @@ export function PropertiesPanel({
   onOpenMaths,
   onOpenExport,
   onOpenHelp,
+  zoomPercent,
+  onZoomStep,
+  onResetScreen,
   buttonSize = 'normal',
   onChangeButtonSize,
   onSaveCopy,
@@ -406,6 +412,44 @@ export function PropertiesPanel({
         <Button variant="secondary" onClick={onOpenProjects} className="w-full">
           <span>Your boards</span>
         </Button>
+      ) : null}
+
+      {onZoomStep && onResetScreen ? (
+        <section
+          aria-label="Zoom and view"
+          data-testid="menu-zoom-controls"
+          className="flex flex-col gap-2 rounded-lg border border-border bg-surface-muted/50 p-2.5"
+        >
+          <span className="text-xs font-bold text-ink-muted">Zoom &amp; view</span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="secondary"
+              aria-label="Zoom out"
+              onClick={() => onZoomStep(0.8)}
+              className="min-h-11 flex-1 px-2 text-sm"
+            >
+              −
+            </Button>
+            <span className="min-w-12 text-center text-sm font-bold text-ink">
+              {zoomPercent ?? 100}%
+            </span>
+            <Button
+              variant="secondary"
+              aria-label="Zoom in"
+              onClick={() => onZoomStep(1.25)}
+              className="min-h-11 flex-1 px-2 text-sm"
+            >
+              +
+            </Button>
+          </div>
+          <Button
+            variant="secondary"
+            onClick={onResetScreen}
+            className="min-h-11 w-full text-sm"
+          >
+            Reset screen
+          </Button>
+        </section>
       ) : null}
 
       {onOpenSearch ? (

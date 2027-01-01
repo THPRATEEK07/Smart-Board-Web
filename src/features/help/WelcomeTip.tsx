@@ -50,7 +50,7 @@ export function WelcomeTip() {
       ref={tipRef}
       role="note"
       data-testid="welcome-tip"
-      className="pointer-events-auto fixed bottom-24 left-1/2 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-lg border border-accent/30 bg-surface px-4 py-2 text-sm text-ink shadow-md max-[1080px]:bottom-40"
+      className="pointer-events-auto fixed bottom-24 left-1/2 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-lg border border-accent/30 bg-surface px-4 py-2 text-sm text-ink shadow-md max-[1080px]:bottom-40 [@media(max-height:500px)]:hidden"
       style={{ zIndex: 10 }}
     >
       <span>

@@ -24,7 +24,7 @@ export function ImagePopup({
       if (target instanceof Node && ref.current?.contains(target)) return;
       if (
         target instanceof Element &&
-        target.closest('[data-testid="floating-control-bar"]')
+        target.closest('[data-testid="floating-control-bar"], [data-testid="landscape-tool-strip"]')
       ) {
         return;
       }
@@ -56,7 +56,7 @@ export function ImagePopup({
       role="dialog"
       aria-label="Add image"
       data-testid="image-popup"
-      className="w-72 max-w-[calc(100vw-1.5rem)] rounded-lg border border-border bg-surface p-3 shadow-lg"
+      className="max-h-[calc(100dvh-3.75rem)] w-72 max-w-[calc(100vw-4.5rem)] overflow-y-auto rounded-lg border border-border bg-surface p-3 shadow-lg"
       style={{ zIndex: 'var(--sb-z-sheet)' }}
     >
       <p className="m-0 mb-2 text-sm font-bold text-ink">Add an image</p>

@@ -80,6 +80,7 @@ export function BoardStage({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const hasFittedRef = useRef(false);
+  const lastContainerRef = useRef<{ width: number; height: number } | null>(null);
 
   const scale = useViewportStore((state) => state.scale);
   const offsetX = useViewportStore((state) => state.offsetX);
@@ -105,10 +106,21 @@ export function BoardStage({
       if (width <= 0 || height <= 0) return;
       setSize({ width, height });
       useViewportStore.getState().setContainerSize(width, height);
-      if (!hasFittedRef.current) {
+      const prev = lastContainerRef.current;
+      const rotated =
+        prev !== null &&
+        ((prev.width > prev.height && width < height) ||
+          (prev.width < prev.height && width > height));
+      const drasticResize =
+        prev !== null &&
+        (Math.abs(width - prev.width) / Math.max(1, prev.width) > 0.25 ||
+          Math.abs(height - prev.height) / Math.max(1, prev.height) > 0.25);
+
+      if (!hasFittedRef.current || rotated || drasticResize) {
         hasFittedRef.current = true;
         fitToContainer(width, height, slide.width, slide.height);
       }
+      lastContainerRef.current = { width, height };
     };
 
     const rect = el.getBoundingClientRect();

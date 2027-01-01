@@ -435,8 +435,8 @@ export function SlideMakerApp() {
   return (
     <div className="flex min-h-dvh flex-col bg-canvas-surround text-ink">
       {/* Calm top bar */}
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
+      <header className="border-b border-border bg-surface pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 [@media(max-height:500px)]:py-1">
           <div className="flex min-w-0 items-center gap-2">
             <a
               href={base}
@@ -521,7 +521,7 @@ export function SlideMakerApp() {
       </header>
 
       {/* Main layout */}
-      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-5 px-4 py-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+      <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-5 px-4 py-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] [@media(max-height:500px)]:gap-3 [@media(max-height:500px)]:py-2">
         {/* Left: Sticky live preview + slide strip */}
         <section
           className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-4 lg:self-start"

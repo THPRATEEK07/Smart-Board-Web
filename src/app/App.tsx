@@ -20,9 +20,10 @@ import { SearchPanel, type InsertedImageMeta } from '../features/search/SearchPa
 import { measureTextElementBounds } from '../features/text/measureTextBounds';
 import { PagesSidebar } from '../features/slides/PagesSidebar';
 import { FloatingControlBar } from '../features/tools/FloatingControlBar';
+import { LandscapeToolStrip } from '../features/tools/LandscapeToolStrip';
 import { PropertiesPanel } from '../features/tools/PropertiesPanel';
 import { useKeyboardShortcuts } from '../shared/hooks/useKeyboardShortcuts';
-import { useLayoutMode } from '../shared/hooks/useLayoutMode';
+import { useViewportLayout } from '../shared/hooks/useLayoutMode';
 import { Button, Dialog, Sheet, type ToastTone } from '../shared/ui';
 import { cn } from '../shared/utils/cn';
 import { createId } from '../shared/utils/id';
@@ -40,8 +41,8 @@ interface NoticeState {
 }
 
 export function App() {
-  const layout = useLayoutMode();
-  const isPhone = layout === 'phone';
+  const { mode: layout, isPhone, isLandscapePhone } = useViewportLayout();
+  const zoomScale = useViewportStore((state) => state.scale);
   const activeSlideId = useDocumentStore((state) => state.activeSlideId);
   const projectId = useDocumentStore((state) => state.project.id);
   const projectName = useDocumentStore((state) => state.project.name);
@@ -382,6 +383,11 @@ export function App() {
       {!presentation.isPresenting ? (
         <TopBar
           isPhone={isPhone}
+          isLandscapePhone={isLandscapePhone}
+          currentIndex={actions.currentIndex}
+          totalPages={actions.totalPages}
+          onPrevPage={() => actions.navigateByDelta(-1)}
+          onNextPage={() => actions.navigateByDelta(1)}
           activeSlideId={activeSlideId}
           readOnly={readOnly}
           saveStatus={autosave.status}
@@ -406,60 +412,78 @@ export function App() {
         <StatusBanner status={autosave.status} onDownloadBackup={autosave.downloadBackup} />
       ) : null}
 
-      <main
-        className="relative min-h-0 flex-1 overflow-hidden"
-        onDragOver={imageDrop.handleDragOver}
-        onDragLeave={imageDrop.handleDragLeave}
-        onDrop={imageDrop.handleDrop}
-      >
-        <SlideBoard
-          slide={activeSlide}
-          compact={isPhone}
-          fitVersion={fitVersion}
-          showZoomControls={!presentation.isPresenting}
-          readOnly={readOnly}
-          onResetPanels={() => {
-            setPagesSheetOpen(false);
-            setOptionsSheetOpen(false);
-            setFitVersion((v) => v + 1);
-          }}
-          actions={actions}
-        />
-        {imageDrop.isDraggingOver ? (
-          <div className="pointer-events-none fixed inset-0 flex items-center justify-center bg-accent-soft/75">
-            <p className="rounded-lg border-2 border-dashed border-accent bg-surface px-6 py-4 text-lg font-bold text-accent shadow-md">
-              Drop image to add it to this page
-            </p>
-          </div>
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {isLandscapePhone && !presentation.isPresenting ? (
+          <LandscapeToolStrip
+            slideId={activeSlideId}
+            backgroundColor={activeSlide.background.color}
+            elementCount={activeSlide.elements.length}
+            readOnly={readOnly}
+            onPaste={actions.selection.pasteClipboard}
+            onAddShape={actions.handleAddShape}
+            onStartPolygon={actions.handleStartPolygon}
+            onAddImageFile={(file) => void handleImageFile(file)}
+            onPasteImage={() => void imageDrop.pasteFromClipboardButton()}
+          />
         ) : null}
-      </main>
 
-      <FloatingControlBar
-        slideId={activeSlideId}
-        backgroundColor={activeSlide.background.color}
-        elementCount={activeSlide.elements.length}
-        currentIndex={actions.currentIndex}
-        totalPages={actions.totalPages}
-        isPhone={isPhone}
-        isPresenting={presentation.isPresenting}
-        readOnly={readOnly}
-        onOpenPages={() => setPagesSheetOpen(true)}
-        onPrevPage={() => actions.navigateByDelta(-1)}
-        onNextPage={() => actions.navigateByDelta(1)}
-        onOpenMore={() => setOptionsSheetOpen(true)}
-        onPaste={actions.selection.pasteClipboard}
-        onAddShape={actions.handleAddShape}
-        onStartPolygon={actions.handleStartPolygon}
-        onAddImageFile={(file) => void handleImageFile(file)}
-        onPasteImage={() => void imageDrop.pasteFromClipboardButton()}
-        onExitPresent={handleExitPresentation}
-      />
+        <main
+          className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+          onDragOver={imageDrop.handleDragOver}
+          onDragLeave={imageDrop.handleDragLeave}
+          onDrop={imageDrop.handleDrop}
+        >
+          <SlideBoard
+            slide={activeSlide}
+            compact={isPhone}
+            fitVersion={fitVersion}
+            showZoomControls={!presentation.isPresenting && !isLandscapePhone}
+            readOnly={readOnly}
+            onResetPanels={() => {
+              setPagesSheetOpen(false);
+              setOptionsSheetOpen(false);
+              setFitVersion((v) => v + 1);
+            }}
+            actions={actions}
+          />
+          {imageDrop.isDraggingOver ? (
+            <div className="pointer-events-none fixed inset-0 flex items-center justify-center bg-accent-soft/75">
+              <p className="rounded-lg border-2 border-dashed border-accent bg-surface px-6 py-4 text-lg font-bold text-accent shadow-md">
+                Drop image to add it to this page
+              </p>
+            </div>
+          ) : null}
+        </main>
+      </div>
+
+      {!isLandscapePhone || presentation.isPresenting ? (
+        <FloatingControlBar
+          slideId={activeSlideId}
+          backgroundColor={activeSlide.background.color}
+          elementCount={activeSlide.elements.length}
+          currentIndex={actions.currentIndex}
+          totalPages={actions.totalPages}
+          isPhone={isPhone}
+          isPresenting={presentation.isPresenting}
+          readOnly={readOnly}
+          onOpenPages={() => setPagesSheetOpen(true)}
+          onPrevPage={() => actions.navigateByDelta(-1)}
+          onNextPage={() => actions.navigateByDelta(1)}
+          onOpenMore={() => setOptionsSheetOpen(true)}
+          onPaste={actions.selection.pasteClipboard}
+          onAddShape={actions.handleAddShape}
+          onStartPolygon={actions.handleStartPolygon}
+          onAddImageFile={(file) => void handleImageFile(file)}
+          onPasteImage={() => void imageDrop.pasteFromClipboardButton()}
+          onExitPresent={handleExitPresentation}
+        />
+      ) : null}
 
       <Sheet
         open={pagesSheetOpen}
         onOpenChange={setPagesSheetOpen}
         title="Pages"
-        side={isPhone ? 'bottom' : 'left'}
+        side={isPhone && !isLandscapePhone ? 'bottom' : 'left'}
       >
         <PagesSidebar
           readOnly={readOnly}
@@ -472,8 +496,8 @@ export function App() {
       <Sheet
         open={optionsSheetOpen}
         onOpenChange={setOptionsSheetOpen}
-        title="Options"
-        side={isPhone ? 'bottom' : 'right'}
+        title={isLandscapePhone ? 'Menu' : 'Options'}
+        side={isPhone && !isLandscapePhone ? 'bottom' : 'right'}
       >
         <PropertiesPanel
           slideId={activeSlideId}
@@ -500,6 +524,26 @@ export function App() {
             setOptionsSheetOpen(false);
             setHelpOpen(true);
           }}
+          zoomPercent={Math.round(zoomScale * 100)}
+          onZoomStep={
+            isLandscapePhone
+              ? (factor) => {
+                  const vp = useViewportStore.getState();
+                  vp.zoomAtPoint(vp.scale * factor, {
+                    x: vp.containerWidth / 2,
+                    y: vp.containerHeight / 2,
+                  });
+                }
+              : undefined
+          }
+          onResetScreen={
+            isLandscapePhone
+              ? () => {
+                  setOptionsSheetOpen(false);
+                  setFitVersion((v) => v + 1);
+                }
+              : undefined
+          }
           buttonSize={buttonSize}
           onChangeButtonSize={setButtonSize}
           onSaveCopy={() => void autosave.downloadBackup()}

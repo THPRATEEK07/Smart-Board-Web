@@ -93,7 +93,7 @@ export function ToolOptionsPopup({
       }
       if (
         target instanceof Element &&
-        target.closest('[data-testid="floating-control-bar"]')
+        target.closest('[data-testid="floating-control-bar"], [data-testid="landscape-tool-strip"]')
       ) {
         return;
       }
@@ -145,7 +145,7 @@ export function ToolOptionsPopup({
             : 'Select options'
       }
       data-testid="tool-options-popup"
-      className="max-h-[min(70dvh,34rem)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-lg border border-border bg-surface p-3 shadow-lg"
+      className="max-h-[min(calc(100dvh-3.75rem),34rem)] w-80 max-w-[calc(100vw-4.5rem)] overflow-y-auto rounded-lg border border-border bg-surface p-3 shadow-lg"
       style={{ zIndex: 'var(--sb-z-sheet)' }}
     >
       {kind === 'pen' ? (

@@ -155,7 +155,7 @@ export function GraphPanel({ onInsertGraph }: GraphPanelProps) {
         <canvas
           ref={canvasRef}
           width={640}
-          height={420}
+          height={460}
           className="block h-auto w-full"
           aria-label="Graph preview"
         />

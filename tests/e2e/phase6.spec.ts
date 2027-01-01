@@ -22,10 +22,28 @@ test('Phase 6: calculator (DEG/RAD), multi-function graph, and KaTeX equation', 
   await page.getByRole('button', { name: 'Add result to page' }).click();
   await expect(page.getByTestId('selection-menu')).toBeVisible();
 
-  // 2. Graph tab: preview renders and adds to page
+  // 2. Graph tab: plot points (incl. negative & fraction), join/close shape, auto-fit, and add to page
   await page.getByRole('button', { name: 'Maths', exact: true }).click();
   await page.getByRole('tab', { name: 'Graph' }).click();
   await expect(page.getByLabel('Graph preview')).toBeVisible();
+  await page.getByTestId('graph-point-x').fill('-3');
+  await page.getByTestId('graph-point-y').fill('4');
+  await page.getByTestId('graph-point-name').fill('A');
+  await page.getByTestId('graph-add-point-btn').click();
+
+  await page.getByTestId('graph-point-x').fill('1/2');
+  await page.getByTestId('graph-point-y').fill('9');
+  await page.getByTestId('graph-point-name').fill('B');
+  await page.getByTestId('graph-add-point-btn').click();
+
+  await page.getByTestId('graph-point-x').fill('4');
+  await page.getByTestId('graph-point-y').fill('2.5');
+  await page.getByTestId('graph-point-name').fill('C');
+  await page.getByTestId('graph-add-point-btn').click();
+
+  await expect(page.getByTestId('graph-points-list')).toContainText('A (-3, 4)');
+  await expect(page.getByTestId('graph-points-list')).toContainText('B (1/2, 9)');
+  await page.getByLabel('Close into a shape').check();
   await page.screenshot({ path: 'test-results/p6-graph-dialog.png' });
   await page.getByRole('button', { name: 'Add graph to page' }).click();
   await expect(page.getByTestId('selection-menu')).toBeVisible();

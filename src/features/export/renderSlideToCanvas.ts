@@ -16,6 +16,7 @@ import {
   ensureFontsForTextElement,
   resolveCanvasFontString,
 } from '../text/fontCatalog';
+import { wrapTextParagraph } from '../text/measureTextBounds';
 
 async function loadHtmlImage(assetId: string): Promise<HTMLImageElement | null> {
   const url = await getAssetUrl(assetId);
@@ -289,8 +290,14 @@ function drawText(
     align === 'center' ? element.width / 2 : align === 'right' ? element.width : 0;
 
   // Browser Canvas 2D handles full OpenType Devanagari/Hindi shaping cleanly.
-  const lines = element.text.split(/\r?\n/);
-  lines.forEach((line, idx) => {
+  const measureWidth = (s: string) => ctx.measureText(s).width;
+  const wrappedLines: string[] = [];
+  for (const para of element.text.split(/\r?\n/)) {
+    wrappedLines.push(
+      ...wrapTextParagraph(para, element.width, element.fontSize, measureWidth),
+    );
+  }
+  wrappedLines.forEach((line, idx) => {
     const y = idx * lineH;
     ctx.fillText(line, anchorX, y);
     if (element.underline && line.length > 0) {

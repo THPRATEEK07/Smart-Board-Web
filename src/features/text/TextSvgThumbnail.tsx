@@ -1,6 +1,7 @@
 import type { TextElement } from '../../core/model';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
 import { resolveFontFamilyCss } from './fontCatalog';
+import { wrapTextLines } from './measureTextBounds';
 
 export interface TextSvgThumbnailProps {
   element: TextElement;
@@ -10,7 +11,13 @@ export interface TextSvgThumbnailProps {
 export function TextSvgThumbnail({ element, backgroundColor }: TextSvgThumbnailProps) {
   const fill = resolveVisibleStrokeColor(element.color, backgroundColor);
   const transform = `translate(${element.x}, ${element.y}) rotate(${element.rotation}) scale(${element.scaleX}, ${element.scaleY})`;
-  const lines = element.text.split(/\r?\n/);
+  const lines = wrapTextLines(
+    element.text,
+    element.width,
+    element.fontSize,
+    element.fontFamily,
+    element.bold,
+  );
   const lineH = element.fontSize * 1.35;
   const anchor =
     element.align === 'center' ? 'middle' : element.align === 'right' ? 'end' : 'start';

@@ -47,7 +47,6 @@ export const TextNode = memo(function TextNode({ element, backgroundColor }: Tex
       scaleX={element.scaleX}
       scaleY={element.scaleY}
       width={element.width}
-      height={element.height}
       text={element.text}
       fontSize={element.fontSize}
       fontFamily={fontFamily}

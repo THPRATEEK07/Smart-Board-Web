@@ -15,6 +15,7 @@ import { importPdfToSlides, type PdfImportProgress } from '../features/pdf/pdfIm
 import { usePresentationKeys } from '../features/present/usePresentationKeys';
 import { usePresentationMode } from '../features/present/usePresentationMode';
 import { ProjectsDialog } from '../features/projects/ProjectsDialog';
+import { measureTextElementBounds } from '../features/text/measureTextBounds';
 import { PagesSidebar } from '../features/slides/PagesSidebar';
 import { FloatingControlBar } from '../features/tools/FloatingControlBar';
 import { PropertiesPanel } from '../features/tools/PropertiesPanel';
@@ -165,19 +166,35 @@ export function App() {
         vp,
       );
       const toolState = useToolStore.getState();
+      const preferredSize = text.includes('\n') ? 32 : 42;
+      const bounds = measureTextElementBounds(
+        text,
+        preferredSize,
+        activeSlide.width,
+        activeSlide.height,
+        { fontFamily: 'atkinson' },
+      );
+      const x = Math.max(
+        40,
+        Math.min(activeSlide.width - bounds.width - 40, center.x - bounds.width / 2),
+      );
+      const y = Math.max(
+        40,
+        Math.min(activeSlide.height - bounds.height - 40, center.y - bounds.height / 2),
+      );
       const el: TextElement = {
         id: createId(),
         type: 'text',
         text,
-        x: Math.max(40, Math.min(activeSlide.width - 420, center.x - 200)),
-        y: Math.max(40, Math.min(activeSlide.height - 120, center.y - 40)),
+        x,
+        y,
         rotation: 0,
         scaleX: 1,
         scaleY: 1,
         opacity: 1,
-        width: 480,
-        height: 96,
-        fontSize: 44,
+        width: bounds.width,
+        height: bounds.height,
+        fontSize: bounds.fontSize,
         color: toolState.color,
         align: 'left',
       };

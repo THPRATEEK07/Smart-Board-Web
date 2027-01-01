@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
 import { ALL_FORMULAS, evaluateFormulaTarget } from './formulas';
+import { formatFormulaWorkedText } from './formatWorkedSolution';
 import {
   FORMULA_CATEGORIES,
   type FormulaCategoryId,
@@ -315,13 +316,10 @@ export function EquationPanel({ onInsertEquation }: EquationPanelProps) {
                   </Button>
                   <Button
                     variant="secondary"
+                    data-testid="formula-add-with-steps-btn"
                     onClick={() =>
                       onInsertEquation(
-                        [
-                          formula.name,
-                          ...solved.steps,
-                          `Answer: ${solved.answer}`,
-                        ].join('\n'),
+                        formatFormulaWorkedText(formula, activeTarget, currentValues, solved),
                       )
                     }
                     className="w-full"

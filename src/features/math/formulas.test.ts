@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_SLIDE_HEIGHT,
+  DEFAULT_SLIDE_WIDTH,
+} from '../../core/model';
+import { measureTextElementBounds } from '../text/measureTextBounds';
 import { formatSqrtResult, parseNumberInput } from './exactFormat';
 import { ALL_FORMULAS, evaluateFormulaTarget } from './formulas';
+import { formatFormulaWorkedText } from './formatWorkedSolution';
 
 function solve(formulaId: string, targetId: string, values: Record<string, string>) {
   const formula = ALL_FORMULAS.find((f) => f.id === formulaId);
@@ -22,6 +28,43 @@ describe('Equation formula library', () => {
         expect(res.answer.length).toBeGreaterThan(0);
         expect(res.steps.length).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it('includes heading, formula, values, every step, and answer for every formula and fits inside the page', () => {
+    for (const formula of ALL_FORMULAS) {
+      const target = formula.targets.find((t) => t.id === formula.example.targetId);
+      if (!target) continue;
+      const res = evaluateFormulaTarget(target, formula.example.values);
+      expect(res.ok).toBe(true);
+      if (!res.ok) continue;
+
+      const worked = formatFormulaWorkedText(formula, target, formula.example.values, res);
+      expect(worked).toContain(formula.name);
+      expect(worked).toContain('Formula:');
+      expect(worked).toContain('Values:');
+      for (const field of target.fields) {
+        const val = formula.example.values[field.key] ?? '';
+        expect(worked, `${formula.id} missing value for ${field.key}`).toContain(val);
+      }
+      for (const step of res.steps) {
+        expect(worked, `${formula.id} missing step: ${step}`).toContain(step);
+      }
+      if (res.secondary) {
+        expect(worked).toContain(res.secondary);
+      }
+      expect(worked).toContain(`Answer: ${res.answer}`);
+
+      const bounds = measureTextElementBounds(
+        worked,
+        32,
+        DEFAULT_SLIDE_WIDTH,
+        DEFAULT_SLIDE_HEIGHT,
+        { fontFamily: 'atkinson' },
+      );
+      expect(bounds.height).toBeGreaterThan(bounds.fontSize * 3);
+      expect(bounds.width).toBeLessThanOrEqual(DEFAULT_SLIDE_WIDTH - 120);
+      expect(bounds.height).toBeLessThanOrEqual(DEFAULT_SLIDE_HEIGHT - 120);
     }
   });
 

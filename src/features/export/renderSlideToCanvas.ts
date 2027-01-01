@@ -17,6 +17,7 @@ import {
   resolveCanvasFontString,
 } from '../text/fontCatalog';
 import { wrapTextParagraph } from '../text/measureTextBounds';
+import { resolveTextBackdropColor } from '../text/textBackdrop';
 
 async function loadHtmlImage(assetId: string): Promise<HTMLImageElement | null> {
   const url = await getAssetUrl(assetId);
@@ -390,7 +391,11 @@ export async function renderSlideToCanvas(
         drawShape(ctx, el, slide.background.color);
         break;
       case 'text':
-        drawText(ctx, el, slide.background.color);
+        drawText(
+          ctx,
+          el,
+          resolveTextBackdropColor(el, slide.elements, slide.background.color),
+        );
         break;
       case 'stroke':
         drawStroke(ctx, el, slide.background.color);

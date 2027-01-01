@@ -424,7 +424,9 @@ function resolveExtrasItems(slide: MakerSlide, bodyTop: number, bodyBottom: numb
   for (const item of items) {
     const availH = Math.max(120, Math.min(360, Math.floor((maxTotalH - gap * (items.length - 1)) / items.length)));
     if (item.kind === 'image' && item.assetId) {
-      const aspect = item.width / Math.max(1, item.height);
+      const cropW = item.crop ? Math.max(0.01, item.crop.width) : 1;
+      const cropH = item.crop ? Math.max(0.01, item.crop.height) : 1;
+      const aspect = (item.width * cropW) / Math.max(1, item.height * cropH);
       let w = slotW;
       let h = w / aspect;
       if (h > availH) {
@@ -737,7 +739,9 @@ function resolveSingleSlide(slide: MakerSlide): ResolvedSlide[] {
           : SLIDE_MARGIN_X;
 
       if (slide.image) {
-        const aspect = slide.image.width / Math.max(1, slide.image.height);
+        const cropW = slide.image.crop ? Math.max(0.01, slide.image.crop.width) : 1;
+        const cropH = slide.image.crop ? Math.max(0.01, slide.image.crop.height) : 1;
+        const aspect = (slide.image.width * cropW) / Math.max(1, slide.image.height * cropH);
         let iw = imgColW;
         let ih = iw / aspect;
         if (ih > maxH) {

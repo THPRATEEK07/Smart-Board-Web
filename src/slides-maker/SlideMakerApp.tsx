@@ -4,36 +4,151 @@ import {
   ArrowRight,
   ArrowUp,
   Copy,
+  Download,
+  FolderOpen,
+  LayoutTemplate,
   MonitorPlay,
   Plus,
+  Redo2,
   Trash2,
+  Undo2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { Button } from '../shared/ui';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ImageCropModal } from '../features/images/ImageCropModal';
+import { Button, Dialog } from '../shared/ui';
 import { cn } from '../shared/utils/cn';
 import { createId } from '../shared/utils/id';
 import { resolveDeckSlides } from './layoutEngine';
+import { LESSON_TEMPLATES } from './lessonTemplates';
+import { MyPresentationsDialog } from './MyPresentationsDialog';
 import { OpenInBoardDialog } from './OpenInBoardDialog';
+import {
+  loadPresentationDeck,
+  savePresentationDeck,
+} from './presentationsDb';
+import {
+  exportMakerDeckToPdf,
+  exportMakerDeckToPptx,
+  exportMakerSlideToPng,
+} from './slideExports';
 import { SlidePreviewSvg } from './SlidePreviewSvg';
 import { StepContent } from './StepContent';
 import { StepDesign } from './StepDesign';
+import { StepExtras } from './StepExtras';
 import { StepHeadline } from './StepHeadline';
 import { createDefaultMakerSlide, createDefaultSlideDeck } from './themes';
-import type { MakerSlide, MakerStep, MakerTextStyle, SlideDeck } from './types';
+import type {
+  MakerSlide,
+  MakerStep,
+  MakerTextStyle,
+  SlideDeck,
+  SlideLogoConfig,
+} from './types';
 
 const STEPS: readonly { id: MakerStep; label: string }[] = [
   { id: 1, label: '1. Design' },
   { id: 2, label: '2. Headline' },
   { id: 3, label: '3. Content' },
+  { id: 4, label: '4. Extras' },
 ];
+
+const MAX_UNDO = 40;
+
+type CropTarget =
+  | { kind: 'content-image'; slideId: string; assetId: string; width: number; height: number }
+  | {
+      kind: 'extra-image';
+      slideId: string;
+      itemId: string;
+      assetId: string;
+      width: number;
+      height: number;
+    };
 
 export function SlideMakerApp() {
   const [deck, setDeck] = useState<SlideDeck>(() => createDefaultSlideDeck());
+  const [past, setPast] = useState<SlideDeck[]>([]);
+  const [future, setFuture] = useState<SlideDeck[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [step, setStep] = useState<MakerStep>(1);
   const [previewPartOffset, setPreviewPartOffset] = useState(0);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [openBoardModal, setOpenBoardModal] = useState(false);
+  const [myDecksOpen, setMyDecksOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const dirtyRef = useRef(false);
+
+  const commitDeck = useCallback((updater: (prev: SlideDeck) => SlideDeck) => {
+    dirtyRef.current = true;
+    setSaveState('saving');
+    setDeck((prev) => {
+      const next = updater(prev);
+      setPast((h) => [...h.slice(-(MAX_UNDO - 1)), prev]);
+      setFuture([]);
+      return next;
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setPast((prevPast) => {
+      if (prevPast.length === 0) return prevPast;
+      const previous = prevPast[prevPast.length - 1];
+      if (!previous) return prevPast;
+      dirtyRef.current = true;
+      setDeck((cur) => {
+        setFuture((f) => [cur, ...f.slice(0, MAX_UNDO - 1)]);
+        return previous;
+      });
+      return prevPast.slice(0, -1);
+    });
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setFuture((prevFuture) => {
+      if (prevFuture.length === 0) return prevFuture;
+      const next = prevFuture[0];
+      if (!next) return prevFuture;
+      dirtyRef.current = true;
+      setDeck((cur) => {
+        setPast((p) => [...p.slice(-(MAX_UNDO - 1)), cur]);
+        return next;
+      });
+      return prevFuture.slice(1);
+    });
+  }, []);
+
+  // Keyboard shortcuts: Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (skip while typing in inputs).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+      e.preventDefault();
+      if (e.shiftKey) handleRedo();
+      else handleUndo();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleRedo, handleUndo]);
+
+  // Debounced autosave to `sketora-presentations` IndexedDB.
+  useEffect(() => {
+    if (!dirtyRef.current) return;
+    const timer = window.setTimeout(() => {
+      void savePresentationDeck(deck)
+        .then(() => {
+          dirtyRef.current = false;
+          setSaveState('saved');
+        })
+        .catch(() => setSaveState('idle'));
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [deck]);
 
   const safeIndex = Math.max(0, Math.min(deck.slides.length - 1, activeIndex));
   const activeSlide = deck.slides[safeIndex] ?? deck.slides[0];
@@ -52,7 +167,7 @@ export function SlideMakerApp() {
 
   const updateActiveSlide = (patch: Partial<MakerSlide>) => {
     if (!activeSlide) return;
-    setDeck((prev) => ({
+    commitDeck((prev) => ({
       ...prev,
       slides: prev.slides.map((s) => (s.id === activeSlide.id ? { ...s, ...patch } : s)),
     }));
@@ -60,7 +175,7 @@ export function SlideMakerApp() {
 
   const applyDesignToAll = () => {
     if (!activeSlide) return;
-    setDeck((prev) => ({
+    commitDeck((prev) => ({
       ...prev,
       slides: prev.slides.map((s) => ({
         ...s,
@@ -74,7 +189,7 @@ export function SlideMakerApp() {
     region: 'heading' | 'subHeading' | 'content',
     style: MakerTextStyle,
   ) => {
-    setDeck((prev) => ({
+    commitDeck((prev) => ({
       ...prev,
       slides: prev.slides.map((s) => {
         const cur = s.textStyles ?? {
@@ -82,14 +197,38 @@ export function SlideMakerApp() {
           subHeading: { autoSize: true },
           content: { autoSize: true },
         };
-        return {
-          ...s,
-          textStyles: {
-            ...cur,
-            [region]: { ...style },
-          },
-        };
+        return { ...s, textStyles: { ...cur, [region]: { ...style } } };
       }),
+    }));
+  };
+
+  const applyLogoToAll = (logo: SlideLogoConfig | null) => {
+    commitDeck((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => ({
+        ...s,
+        extras: {
+          logo: logo ? { ...logo } : null,
+          showPageNumbers: s.extras?.showPageNumbers ?? false,
+          footerText: s.extras?.footerText ?? '',
+          items: s.extras?.items ?? [],
+        },
+      })),
+    }));
+  };
+
+  const applyFooterToAll = (showPageNumbers: boolean, footerText: string) => {
+    commitDeck((prev) => ({
+      ...prev,
+      slides: prev.slides.map((s) => ({
+        ...s,
+        extras: {
+          logo: s.extras?.logo ?? null,
+          showPageNumbers,
+          footerText,
+          items: s.extras?.items ?? [],
+        },
+      })),
     }));
   };
 
@@ -100,10 +239,21 @@ export function SlideMakerApp() {
       design: templateDesign ? { ...templateDesign } : undefined,
       headline: { showBar: true, barColor, text: `Slide ${deck.slides.length + 1}` },
     });
-    setDeck((prev) => ({ ...prev, slides: [...prev.slides, next] }));
+    commitDeck((prev) => ({ ...prev, slides: [...prev.slides, next] }));
     setActiveIndex(deck.slides.length);
     setPreviewPartOffset(0);
     setStep(2);
+  };
+
+  const handleAddTemplate = (templateId: string) => {
+    const tpl = LESSON_TEMPLATES.find((t) => t.id === templateId);
+    if (!tpl || !activeSlide) return;
+    const built = tpl.build(activeSlide.design, activeSlide.headline.barColor);
+    commitDeck((prev) => ({ ...prev, slides: [...prev.slides, built] }));
+    setActiveIndex(deck.slides.length);
+    setPreviewPartOffset(0);
+    setTemplatesOpen(false);
+    setStep(3);
   };
 
   const handleDuplicate = (idx: number) => {
@@ -120,8 +270,15 @@ export function SlideMakerApp() {
         rows: src.table.rows.map((r) => [...r]),
       },
       image: src.image ? { ...src.image } : null,
+      extras: src.extras
+        ? {
+            ...src.extras,
+            logo: src.extras.logo ? { ...src.extras.logo } : null,
+            items: src.extras.items.map((it) => ({ ...it, id: createId() })),
+          }
+        : undefined,
     };
-    setDeck((prev) => {
+    commitDeck((prev) => {
       const next = [...prev.slides];
       next.splice(idx + 1, 0, copy);
       return { ...prev, slides: next };
@@ -133,7 +290,7 @@ export function SlideMakerApp() {
   const handleMove = (idx: number, delta: -1 | 1) => {
     const target = idx + delta;
     if (target < 0 || target >= deck.slides.length) return;
-    setDeck((prev) => {
+    commitDeck((prev) => {
       const next = [...prev.slides];
       const [item] = next.splice(idx, 1);
       if (item) next.splice(target, 0, item);
@@ -144,10 +301,41 @@ export function SlideMakerApp() {
 
   const handleDelete = (id: string) => {
     if (deck.slides.length <= 1) return;
-    setDeck((prev) => ({ ...prev, slides: prev.slides.filter((s) => s.id !== id) }));
+    commitDeck((prev) => ({ ...prev, slides: prev.slides.filter((s) => s.id !== id) }));
     setActiveIndex((prev) => Math.max(0, prev - 1));
     setConfirmDeleteId(null);
     setPreviewPartOffset(0);
+  };
+
+  const handleOpenSavedDeck = async (id: string) => {
+    const loaded = await loadPresentationDeck(id);
+    if (!loaded) return;
+    dirtyRef.current = false;
+    setDeck(loaded);
+    setPast([]);
+    setFuture([]);
+    setActiveIndex(0);
+    setPreviewPartOffset(0);
+    setSaveState('saved');
+  };
+
+  const runExport = async (kind: 'png' | 'pdf' | 'pptx') => {
+    setExportBusy(kind);
+    setExportError(null);
+    try {
+      if (kind === 'png' && activePreview) {
+        await exportMakerSlideToPng(activePreview, deck.title);
+      } else if (kind === 'pdf') {
+        await exportMakerDeckToPdf(resolvedAll, deck.title);
+      } else if (kind === 'pptx') {
+        await exportMakerDeckToPptx(resolvedAll, deck.title);
+      }
+      setExportOpen(false);
+    } catch {
+      setExportError('Could not finish exporting. Please try again.');
+    } finally {
+      setExportBusy(null);
+    }
   };
 
   const base = import.meta.env.BASE_URL;
@@ -156,8 +344,8 @@ export function SlideMakerApp() {
     <div className="flex min-h-dvh flex-col bg-canvas-surround text-ink">
       {/* Calm top bar */}
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             <a
               href={base}
               title="Back to SKETORA home"
@@ -171,27 +359,73 @@ export function SlideMakerApp() {
               type="text"
               aria-label="Presentation title"
               value={deck.title}
-              onChange={(e) => setDeck((prev) => ({ ...prev, title: e.target.value }))}
-              className="min-h-10 min-w-36 max-w-64 rounded-md border border-transparent bg-transparent px-2 text-base font-bold text-ink hover:border-border focus:border-accent focus:bg-surface focus:outline-none"
+              onChange={(e) => commitDeck((prev) => ({ ...prev, title: e.target.value }))}
+              className="min-h-10 min-w-32 max-w-52 rounded-md border border-transparent bg-transparent px-2 text-base font-bold text-ink hover:border-border focus:border-accent focus:bg-surface focus:outline-none"
             />
+            {saveState !== 'idle' ? (
+              <span className="hidden text-xs font-bold text-ink-muted md:inline">
+                {saveState === 'saving' ? 'Saving…' : 'Saved'}
+              </span>
+            ) : null}
           </div>
 
-          <Button
-            variant="primary"
-            data-testid="open-in-smartboard-btn"
-            onClick={() => setOpenBoardModal(true)}
-            className="min-h-11 px-4 text-sm sm:text-base"
-          >
-            <MonitorPlay className="h-4 w-4" aria-hidden="true" />
-            <span>Open in Smartboard</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Undo"
+              disabled={past.length === 0}
+              onClick={handleUndo}
+              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-ink hover:bg-surface-hover disabled:opacity-35"
+            >
+              <Undo2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Redo"
+              disabled={future.length === 0}
+              onClick={handleRedo}
+              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-md border border-border bg-surface text-ink hover:bg-surface-hover disabled:opacity-35"
+            >
+              <Redo2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <Button
+              variant="secondary"
+              data-testid="my-presentations-btn"
+              onClick={() => setMyDecksOpen(true)}
+              className="min-h-10 px-3 text-sm"
+            >
+              <FolderOpen className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">My presentations</span>
+            </Button>
+            <Button
+              variant="secondary"
+              data-testid="slides-export-btn"
+              onClick={() => setExportOpen(true)}
+              className="min-h-10 px-3 text-sm"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>Download</span>
+            </Button>
+            <Button
+              variant="primary"
+              data-testid="open-in-smartboard-btn"
+              onClick={() => setOpenBoardModal(true)}
+              className="min-h-10 px-3.5 text-sm"
+            >
+              <MonitorPlay className="h-4 w-4" aria-hidden="true" />
+              <span>Open in Smartboard</span>
+            </Button>
+          </div>
         </div>
       </header>
 
-      {/* Main layout: Preview + Editor side-by-side on desktop, stacked on phone/tablet */}
+      {/* Main layout */}
       <main className="mx-auto grid w-full max-w-7xl flex-1 grid-cols-1 gap-5 px-4 py-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        {/* Left: Large live preview + slide strip (sticky on desktop so preview stays visible while editing) */}
-        <section className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-4 lg:self-start" aria-label="Live slide preview">
+        {/* Left: Sticky live preview + slide strip */}
+        <section
+          className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-4 lg:self-start"
+          aria-label="Live slide preview"
+        >
           <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-md">
             {activePreview ? (
               <SlidePreviewSvg slide={activePreview} className="block h-auto w-full" />
@@ -226,21 +460,31 @@ export function SlideMakerApp() {
             </div>
           ) : null}
 
-          {/* Slide strip */}
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-bold text-ink">
                 Your slides ({resolvedAll.length} total after auto-layout)
               </span>
-              <Button
-                variant="secondary"
-                data-testid="maker-add-slide-btn"
-                onClick={handleAddSlide}
-                className="shrink-0 whitespace-nowrap"
-              >
-                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Add slide</span>
-              </Button>
+              <div className="flex gap-1.5">
+                <Button
+                  variant="ghost"
+                  data-testid="maker-templates-btn"
+                  onClick={() => setTemplatesOpen(true)}
+                  className="shrink-0 whitespace-nowrap border border-border px-2.5 text-xs"
+                >
+                  <LayoutTemplate className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Templates</span>
+                </Button>
+                <Button
+                  variant="secondary"
+                  data-testid="maker-add-slide-btn"
+                  onClick={handleAddSlide}
+                  className="shrink-0 whitespace-nowrap px-3 text-xs"
+                >
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Add slide</span>
+                </Button>
+              </div>
             </div>
 
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -344,9 +588,13 @@ export function SlideMakerApp() {
           </div>
         </section>
 
-        {/* Right: One clear step at a time with Back / Next */}
+        {/* Right: 4-step wizard */}
         <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-sm">
-          <div role="tablist" aria-label="Slide creation steps" className="grid grid-cols-3 gap-1.5 rounded-lg bg-surface-muted p-1">
+          <div
+            role="tablist"
+            aria-label="Slide creation steps"
+            className="grid grid-cols-2 gap-1.5 rounded-lg bg-surface-muted p-1 sm:grid-cols-4"
+          >
             {STEPS.map((item) => {
               const active = step === item.id;
               return (
@@ -357,7 +605,7 @@ export function SlideMakerApp() {
                   aria-selected={active}
                   onClick={() => setStep(item.id)}
                   className={cn(
-                    'min-h-11 cursor-pointer rounded-md text-sm font-bold',
+                    'min-h-11 cursor-pointer rounded-md px-1 text-xs font-bold sm:text-sm',
                     active ? 'bg-surface text-accent shadow-sm' : 'text-ink-muted hover:text-ink',
                   )}
                 >
@@ -381,11 +629,44 @@ export function SlideMakerApp() {
                   onUpdate={updateActiveSlide}
                   onApplyTextStyleToAll={applyTextStyleToAll}
                 />
-              ) : (
+              ) : step === 3 ? (
                 <StepContent
                   slide={activeSlide}
                   onUpdate={updateActiveSlide}
                   onApplyTextStyleToAll={applyTextStyleToAll}
+                  onOpenCropImage={
+                    activeSlide.image
+                      ? () =>
+                          activeSlide.image &&
+                          setCropTarget({
+                            kind: 'content-image',
+                            slideId: activeSlide.id,
+                            assetId: activeSlide.image.assetId,
+                            width: activeSlide.image.width,
+                            height: activeSlide.image.height,
+                          })
+                      : undefined
+                  }
+                />
+              ) : (
+                <StepExtras
+                  slide={activeSlide}
+                  onUpdate={updateActiveSlide}
+                  onApplyLogoToAll={applyLogoToAll}
+                  onApplyFooterToAll={applyFooterToAll}
+                  onOpenCropExtra={(itemId) => {
+                    const item = activeSlide.extras?.items.find((x) => x.id === itemId);
+                    if (item?.assetId) {
+                      setCropTarget({
+                        kind: 'extra-image',
+                        slideId: activeSlide.id,
+                        itemId,
+                        assetId: item.assetId,
+                        width: item.width,
+                        height: item.height,
+                      });
+                    }
+                  }}
                 />
               )
             ) : null}
@@ -401,20 +682,17 @@ export function SlideMakerApp() {
               <span>Back</span>
             </Button>
 
-            {step < 3 ? (
+            {step < 4 ? (
               <Button
                 variant="primary"
                 data-testid="wizard-next-btn"
-                onClick={() => setStep((s) => (s < 3 ? ((s + 1) as MakerStep) : s))}
+                onClick={() => setStep((s) => (s < 4 ? ((s + 1) as MakerStep) : s))}
               >
                 <span>Next</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             ) : (
-              <Button
-                variant="primary"
-                onClick={() => setOpenBoardModal(true)}
-              >
+              <Button variant="primary" onClick={() => setOpenBoardModal(true)}>
                 <MonitorPlay className="h-4 w-4" aria-hidden="true" />
                 <span>Open in Smartboard</span>
               </Button>
@@ -423,12 +701,154 @@ export function SlideMakerApp() {
         </section>
       </main>
 
+      {/* Modals */}
       <OpenInBoardDialog
         open={openBoardModal}
         onOpenChange={setOpenBoardModal}
         deckTitle={deck.title}
         resolvedSlides={resolvedAll}
       />
+
+      <MyPresentationsDialog
+        open={myDecksOpen}
+        currentDeckId={deck.id}
+        onOpenChange={setMyDecksOpen}
+        onOpenDeck={(id) => void handleOpenSavedDeck(id)}
+        onNewDeck={() => {
+          dirtyRef.current = false;
+          setDeck(createDefaultSlideDeck());
+          setPast([]);
+          setFuture([]);
+          setActiveIndex(0);
+          setPreviewPartOffset(0);
+          setSaveState('idle');
+        }}
+      />
+
+      <Dialog
+        open={templatesOpen}
+        onOpenChange={setTemplatesOpen}
+        title="Add a lesson template"
+        description="Start a new slide from a ready-made classroom structure."
+        className="max-w-xl"
+      >
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {LESSON_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              data-testid={`template-${tpl.id}`}
+              onClick={() => handleAddTemplate(tpl.id)}
+              className="flex min-h-20 cursor-pointer flex-col justify-center rounded-lg border border-border bg-surface p-3.5 text-left hover:border-accent hover:bg-accent-soft"
+            >
+              <span className="text-base font-bold text-ink">{tpl.name}</span>
+              <span className="mt-0.5 text-xs text-ink-muted">{tpl.description}</span>
+            </button>
+          ))}
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        title="Download presentation"
+        description="Export right in your browser — works offline, including Hindi text."
+        className="max-w-md"
+      >
+        <div className="flex flex-col gap-2.5">
+          <Button
+            variant="primary"
+            disabled={exportBusy !== null}
+            data-testid="export-slides-pdf"
+            onClick={() => void runExport('pdf')}
+            className="min-h-12 w-full"
+          >
+            {exportBusy === 'pdf' ? 'Building PDF…' : 'Download all slides as PDF'}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={exportBusy !== null}
+            data-testid="export-slides-pptx"
+            onClick={() => void runExport('pptx')}
+            className="min-h-12 w-full"
+          >
+            {exportBusy === 'pptx'
+              ? 'Building PowerPoint…'
+              : 'Download editable PowerPoint (.pptx)'}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={exportBusy !== null}
+            data-testid="export-slides-png"
+            onClick={() => void runExport('png')}
+            className="min-h-12 w-full"
+          >
+            {exportBusy === 'png'
+              ? 'Saving PNG…'
+              : 'Download current slide as PNG'}
+          </Button>
+          {exportError ? (
+            <p role="alert" className="m-0 rounded-md bg-danger-soft px-3 py-2 text-xs font-bold text-danger">
+              {exportError}
+            </p>
+          ) : null}
+        </div>
+      </Dialog>
+
+      {cropTarget ? (
+        <ImageCropModal
+          element={{
+            id: cropTarget.kind === 'extra-image' ? cropTarget.itemId : cropTarget.slideId,
+            type: 'image',
+            assetId: cropTarget.assetId,
+            x: 0,
+            y: 0,
+            width: cropTarget.width,
+            height: cropTarget.height,
+            rotation: 0,
+            scaleX: 1,
+            scaleY: 1,
+            opacity: 1,
+            crop:
+              cropTarget.kind === 'content-image'
+                ? deck.slides.find((s) => s.id === cropTarget.slideId)?.image?.crop
+                : deck.slides
+                    .find((s) => s.id === cropTarget.slideId)
+                    ?.extras?.items.find((x) => x.id === cropTarget.itemId)?.crop,
+          }}
+          onApply={(crop) => {
+            if (cropTarget.kind === 'content-image') {
+              commitDeck((prev) => ({
+                ...prev,
+                slides: prev.slides.map((s) =>
+                  s.id === cropTarget.slideId && s.image
+                    ? { ...s, image: { ...s.image, crop } }
+                    : s,
+                ),
+              }));
+            } else {
+              commitDeck((prev) => ({
+                ...prev,
+                slides: prev.slides.map((s) =>
+                  s.id === cropTarget.slideId && s.extras
+                    ? {
+                        ...s,
+                        extras: {
+                          ...s.extras,
+                          items: s.extras.items.map((it) =>
+                            it.id === cropTarget.itemId ? { ...it, crop } : it,
+                          ),
+                        },
+                      }
+                    : s,
+                ),
+              }));
+            }
+            setCropTarget(null);
+          }}
+          onClose={() => setCropTarget(null)}
+        />
+      ) : null}
     </div>
   );
 }

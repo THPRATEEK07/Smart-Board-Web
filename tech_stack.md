@@ -15,6 +15,7 @@ Libraries, scripts, and installed versions for **SKETORA** (a product of Wavesit
 | Validation | Zod | Safe parsing of saved boards and imported backups |
 | PDF import | `pdfjs-dist` (PDF.js) | Client-side PDF page rendering with local worker |
 | PDF export | `pdf-lib` | Client-side multi-page PDF creation |
+| PowerPoint export | `pptxgenjs` | Lazy-loaded client-side editable `.pptx` creation for Create slides |
 | Maths | `mathjs` | Safe restricted expression evaluation (no `eval` / `new Function`) |
 | Equation display | KaTeX | Locally bundled readable maths typesetting |
 | Font | `@fontsource/atkinson-hyperlegible` | Locally bundled readable font with multilingual fallbacks |
@@ -31,8 +32,8 @@ Libraries, scripts, and installed versions for **SKETORA** (a product of Wavesit
 ## Architecture notes
 
 - **No backend, no tracking, no CDN.** Fonts, icons, KaTeX assets, and the PDF.js worker (`?url` import) are all bundled locally.
-- **Lazy loading.** `pdfjs-dist`, `pdf-lib`, `mathjs`, and `katex` are dynamically imported only when used, so the home page (`/`) and board (`/board/`) open quickly.
-- **Multi-page static output.** Vite builds five HTML entry points (`/`, `/board/`, `/teachers/`, `/maths/`, `/annotate-pdf/`) with `workbox.navigateFallback: null` so static hosts and the offline service worker serve each route directly.
+- **Lazy loading.** `pdfjs-dist`, `pdf-lib`, `pptxgenjs`, `mathjs`, and `katex` are dynamically imported only when used, so the home page (`/`), board (`/board/`), and slide maker (`/slides/`) open quickly.
+- **Multi-page static output.** Vite builds six HTML entry points (`/`, `/board/`, `/slides/`, `/teachers/`, `/maths/`, `/annotate-pdf/`) with `workbox.navigateFallback: null` so static hosts and the offline service worker serve each route directly.
 
 ## Installed versions
 
@@ -53,6 +54,7 @@ Libraries, scripts, and installed versions for **SKETORA** (a product of Wavesit
 - `@fontsource/atkinson-hyperlegible`: `6.0.1`
 - `pdfjs-dist`: `6.5.438` (`^6.5.438` in `package.json`)
 - `pdf-lib`: `1.17.1` (`^1.17.1` in `package.json`)
+- `pptxgenjs`: `4.0.1` (`^4.0.1` in `package.json`)
 - `mathjs`: `15.3.0` (`^15.3.0` in `package.json`)
 - `katex`: `0.19.6` (`^0.19.6` in `package.json`)
 

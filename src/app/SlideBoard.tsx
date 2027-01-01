@@ -14,6 +14,7 @@ import { SelectionMenu } from '../features/selection/SelectionMenu';
 import { SelectionOverlay } from '../features/selection/SelectionOverlay';
 import { ShapeNode } from '../features/shapes/ShapeNode';
 import { isFillableShape } from '../features/shapes/shapePaths';
+import { resolveTextBackdropColor } from '../features/text/textBackdrop';
 import { TextEditorOverlay } from '../features/text/TextEditorOverlay';
 import { TextNode } from '../features/text/TextNode';
 import type { useBoardActions } from './useBoardActions';
@@ -126,7 +127,11 @@ export function SlideBoard({
                 <TextNode
                   key={element.id}
                   element={element}
-                  backgroundColor={slide.background.color}
+                  backgroundColor={resolveTextBackdropColor(
+                    element,
+                    slide.elements,
+                    slide.background.color,
+                  )}
                 />
               );
             default:

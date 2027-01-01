@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultProject, parseProjectDocument } from '../core/model';
+import { createDefaultProject, parseProjectDocument, type ShapeElement, type TextElement } from '../core/model';
+import { resolveTextBackdropColor } from '../features/text/textBackdrop';
 import { getContrastRatio } from '../shared/tokens/contrast';
 import {
   BODY_MIN_FONT,
   convertResolvedSlidesToSmartboard,
   resolveDeckSlides,
 } from './layoutEngine';
+import { LESSON_TEMPLATES } from './lessonTemplates';
 import { createDefaultMakerSlide, createDefaultSlideDeck } from './themes';
 
 describe('Create slides automatic layout engine', () => {
@@ -217,5 +219,128 @@ describe('Create slides automatic layout engine', () => {
     expect(firstBody?.type === 'text' && firstBody.fontFamily).toBe('lora');
     expect(firstBody?.type === 'text' && firstBody.italic).toBe(true);
     expect(firstBody?.type === 'text' && firstBody.underline).toBe(true);
+  });
+
+  it('builds valid slides from all 6 lesson templates', () => {
+    expect(LESSON_TEMPLATES).toHaveLength(6);
+    const deck = createDefaultSlideDeck();
+    deck.slides = LESSON_TEMPLATES.map((tpl) =>
+      tpl.build(
+        {
+          themeId: 'classroom-light',
+          backgroundColor: '#FFFFFF',
+          fontFamily: 'atkinson',
+          accentColor: '#2563EB',
+        },
+        '#2563EB',
+      ),
+    );
+    const resolved = resolveDeckSlides(deck);
+    expect(resolved.length).toBeGreaterThanOrEqual(6);
+
+    const smartSlides = convertResolvedSlidesToSmartboard(resolved);
+    const project = createDefaultProject('Lesson deck');
+    project.slides = smartSlides;
+    project.project.slideIds = smartSlides.map((s) => s.id);
+    expect(parseProjectDocument(project).ok).toBe(true);
+  });
+
+  it('reserves space for logos, footers, and page numbers without overlapping headings or body', () => {
+    const deck = createDefaultSlideDeck();
+    deck.slides = [
+      createDefaultMakerSlide({
+        layout: 'points',
+        headline: { showBar: true, barColor: '#2563EB', text: 'Solar System' },
+        points: ['Sun', 'Earth', 'Mars'],
+        extras: {
+          logo: { assetId: 'logo-1', width: 200, height: 100, corner: 'top-left' },
+          showPageNumbers: true,
+          footerText: 'Class 6 Science',
+          items: [],
+        },
+      }),
+      createDefaultMakerSlide({
+        layout: 'paragraph',
+        headline: { showBar: false, barColor: '#2563EB', text: 'Summary' },
+        paragraph: 'Planets orbit the Sun.',
+        extras: {
+          logo: { assetId: 'logo-1', width: 200, height: 100, corner: 'bottom-right' },
+          showPageNumbers: true,
+          footerText: 'Class 6 Science',
+          items: [],
+        },
+      }),
+    ];
+
+    const resolved = resolveDeckSlides(deck);
+    expect(resolved).toHaveLength(2);
+
+    const s1 = resolved[0];
+    const topLogo = s1?.images[0];
+    const s1Heading = s1?.texts[0];
+    if (!s1 || !topLogo || !s1Heading) throw new Error('Expected slide 1 with logo and heading');
+    expect(s1Heading.x).toBeGreaterThanOrEqual(topLogo.x + topLogo.width);
+    expect(s1.texts.some((t) => t.text === '1 / 2')).toBe(true);
+    expect(s1.texts.some((t) => t.text === 'Class 6 Science')).toBe(true);
+
+    const s2 = resolved[1];
+    const bottomLogo = s2?.images[0];
+    const pageNum = s2?.texts.find((t) => t.text === '2 / 2');
+    if (!s2 || !bottomLogo || !pageNum) throw new Error('Expected slide 2 with bottom logo and page number');
+    expect(pageNum.x + pageNum.width).toBeLessThanOrEqual(bottomLogo.x);
+  });
+
+  it('preserves cropped image aspect ratios, extra shapes, and headline bar backdrop contrast', () => {
+    const deck = createDefaultSlideDeck();
+    deck.slides = [
+      createDefaultMakerSlide({
+        layout: 'image-text',
+        headline: { showBar: true, barColor: '#1E3A8A', text: 'Geometry' },
+        image: {
+          assetId: 'img-1',
+          width: 1000,
+          height: 500,
+          alt: 'Cropped photo',
+          crop: { x: 0.25, y: 0, width: 0.25, height: 1 }, // visible 250x500 => 1:2 portrait!
+        },
+        imageText: 'Observe the shape beside the photo.',
+        extras: {
+          logo: null,
+          showPageNumbers: false,
+          footerText: '',
+          items: [
+            {
+              id: 'shape-1',
+              kind: 'shape',
+              shape: 'triangle',
+              color: '#1E3A8A',
+              width: 260,
+              height: 260,
+              alt: 'triangle',
+            },
+          ],
+        },
+      }),
+    ];
+
+    const resolved = resolveDeckSlides(deck);
+    const imgBlock = resolved[0]?.images[0];
+    expect(imgBlock).toBeTruthy();
+    if (imgBlock) {
+      expect(imgBlock.height).toBeGreaterThan(imgBlock.width);
+    }
+    expect(resolved[0]?.shapes).toHaveLength(1);
+
+    const smart = convertResolvedSlidesToSmartboard(resolved);
+    const slide = smart[0];
+    const bar = slide?.elements.find((e): e is ShapeElement => e.type === 'shape' && e.shape === 'rectangle');
+    const heading = slide?.elements.find((e): e is TextElement => e.type === 'text' && e.text === 'Geometry');
+    if (!slide || !bar || !heading) throw new Error('Expected Smartboard bar and heading');
+    expect(resolveTextBackdropColor(heading, slide.elements, '#FFFFFF')).toBe(bar.fillColor);
+
+    const project = createDefaultProject('Extras check');
+    project.slides = smart;
+    project.project.slideIds = smart.map((s) => s.id);
+    expect(parseProjectDocument(project).ok).toBe(true);
   });
 });

@@ -10,6 +10,7 @@ import {
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
 import { ImageSvgThumbnail } from '../images/ImageSvgThumbnail';
 import { ShapeSvgThumbnail } from '../shapes/ShapeSvgThumbnail';
+import { resolveTextBackdropColor } from '../text/textBackdrop';
 import { TextSvgThumbnail } from '../text/TextSvgThumbnail';
 import { getGridColors } from './gridBackground';
 
@@ -151,7 +152,11 @@ export const SlideThumbnail = memo(function SlideThumbnail({
             <TextSvgThumbnail
               key={item.id}
               element={item.element}
-              backgroundColor={slide.background.color}
+              backgroundColor={resolveTextBackdropColor(
+                item.element,
+                slide.elements,
+                slide.background.color,
+              )}
             />
           );
         }

@@ -22,6 +22,7 @@ export {
   type StrokePoint,
   type StrokeTool,
   type TextElement,
+  type TextFontId,
 } from './types';
 export {
   backgroundPatternSchema,
@@ -40,5 +41,6 @@ export {
   strokePointSchema,
   strokeSchema,
   textElementSchema,
+  textFontIdSchema,
   type ParseResult,
 } from './schema';

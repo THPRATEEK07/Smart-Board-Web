@@ -102,6 +102,16 @@ export const imageElementSchema = baseElementSchema.extend({
   crop: imageCropSchema.optional(),
 });
 
+export const textFontIdSchema = z.enum([
+  'atkinson',
+  'poppins',
+  'lora',
+  'patrick-hand',
+  'jetbrains-mono',
+  'fredoka',
+  'noto-sans-devanagari',
+]);
+
 export const textElementSchema = baseElementSchema.extend({
   type: z.literal('text'),
   text: z.string().max(10000),
@@ -110,6 +120,10 @@ export const textElementSchema = baseElementSchema.extend({
   fontSize: z.number().finite().min(8).max(400),
   color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
   align: z.enum(['left', 'center', 'right']).optional(),
+  fontFamily: textFontIdSchema.optional(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  underline: z.boolean().optional(),
 });
 
 export const backupAssetSchema = z.object({

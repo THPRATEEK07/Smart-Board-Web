@@ -12,7 +12,10 @@ import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
 import { computeAngleGeometry } from '../shapes/angleGeometry';
 import { buildShapeSpec, hexToRgba, isFillableShape } from '../shapes/shapePaths';
 import { drawBackgroundGridOnCanvas } from '../slides/gridBackground';
-import { BOARD_FONT_FAMILY } from '../text/TextNode';
+import {
+  ensureFontsForTextElement,
+  resolveCanvasFontString,
+} from '../text/fontCatalog';
 
 async function loadHtmlImage(assetId: string): Promise<HTMLImageElement | null> {
   const url = await getAssetUrl(assetId);
@@ -277,7 +280,8 @@ function drawText(
   ctx.rotate((element.rotation * Math.PI) / 180);
   ctx.scale(element.scaleX, element.scaleY);
   ctx.fillStyle = fill;
-  ctx.font = `${element.fontSize}px ${BOARD_FONT_FAMILY}`;
+  ctx.strokeStyle = fill;
+  ctx.font = resolveCanvasFontString(element);
   ctx.textBaseline = 'top';
   ctx.textAlign = align;
 
@@ -287,7 +291,18 @@ function drawText(
   // Browser Canvas 2D handles full OpenType Devanagari/Hindi shaping cleanly.
   const lines = element.text.split(/\r?\n/);
   lines.forEach((line, idx) => {
-    ctx.fillText(line, anchorX, idx * lineH);
+    const y = idx * lineH;
+    ctx.fillText(line, anchorX, y);
+    if (element.underline && line.length > 0) {
+      const w = ctx.measureText(line).width;
+      const startX =
+        align === 'center' ? anchorX - w / 2 : align === 'right' ? anchorX - w : anchorX;
+      ctx.lineWidth = Math.max(1.5, element.fontSize * 0.065);
+      ctx.beginPath();
+      ctx.moveTo(startX, y + element.fontSize * 1.12);
+      ctx.lineTo(startX + w, y + element.fontSize * 1.12);
+      ctx.stroke();
+    }
   });
   ctx.restore();
 }
@@ -330,8 +345,16 @@ export async function renderSlideToCanvas(
   slide: Slide,
   pixelScale = 1,
 ): Promise<HTMLCanvasElement> {
-  if (typeof document !== 'undefined' && document.fonts?.ready) {
-    await document.fonts.ready.catch(() => undefined);
+  if (typeof document !== 'undefined') {
+    const textElements = slide.elements.filter(
+      (el): el is TextElement => el.type === 'text',
+    );
+    if (textElements.length > 0) {
+      await Promise.all(textElements.map((el) => ensureFontsForTextElement(el)));
+    }
+    if (document.fonts?.ready) {
+      await document.fonts.ready.catch(() => undefined);
+    }
   }
 
   const canvas = document.createElement('canvas');

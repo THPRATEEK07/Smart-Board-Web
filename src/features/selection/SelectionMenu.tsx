@@ -13,13 +13,16 @@ import {
   Lock,
   Pencil,
   Trash2,
+  Type,
   Ungroup,
   Unlock,
 } from 'lucide-react';
 import { useState } from 'react';
 import { slideToScreen, type ViewportState } from '../../core/canvas/coordinates';
+import type { TextFontId } from '../../core/model';
 import { cn } from '../../shared/utils/cn';
 import { ShapeFillPicker } from '../shapes/ShapeFillPicker';
+import { TextFormatToolbar, type TextStylePatch } from '../text/TextFormatToolbar';
 import type { LayerAction } from './groupAndLayer';
 import type { RectBox } from './selectionGeometry';
 
@@ -40,6 +43,18 @@ export interface SelectionArrangeProps {
   onReorderLayer: (action: LayerAction) => void;
 }
 
+export interface SelectionTextStyleProps {
+  fontSize: number;
+  fontFamily: TextFontId;
+  color: string;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  align: 'left' | 'center' | 'right';
+  backgroundColor: string;
+  onChange: (patch: TextStylePatch) => void;
+}
+
 export interface SelectionMenuProps {
   bounds: RectBox;
   viewport: ViewportState;
@@ -51,6 +66,7 @@ export interface SelectionMenuProps {
   onDelete: () => void;
   onCrop?: () => void;
   onEditText?: () => void;
+  textStyleProps?: SelectionTextStyleProps;
   fillProps?: SelectionFillProps;
   arrangeProps?: SelectionArrangeProps;
 }
@@ -66,11 +82,13 @@ export function SelectionMenu({
   onDelete,
   onCrop,
   onEditText,
+  textStyleProps,
   fillProps,
   arrangeProps,
 }: SelectionMenuProps) {
   const [fillOpen, setFillOpen] = useState(false);
   const [arrangeOpen, setArrangeOpen] = useState(false);
+  const [textStyleOpen, setTextStyleOpen] = useState(false);
   const isLocked = Boolean(arrangeProps?.isLocked);
 
   const rightTop = slideToScreen(
@@ -154,6 +172,23 @@ export function SelectionMenu({
             <span>Edit</span>
           </button>
         ) : null}
+        {textStyleProps ? (
+          <button
+            type="button"
+            aria-label="Text style"
+            aria-expanded={textStyleOpen}
+            disabled={readOnly || isLocked}
+            onClick={() => {
+              setFillOpen(false);
+              setArrangeOpen(false);
+              setTextStyleOpen((open) => !open);
+            }}
+            className={cn(btn, textStyleOpen && 'bg-accent-soft text-accent')}
+          >
+            <Type className="h-4 w-4" aria-hidden="true" />
+            <span>Style</span>
+          </button>
+        ) : null}
         {onCrop ? (
           <button
             type="button"
@@ -224,6 +259,27 @@ export function SelectionMenu({
           <span>Delete</span>
         </button>
       </div>
+
+      {textStyleProps && textStyleOpen && !readOnly && !isLocked ? (
+        <div
+          role="dialog"
+          aria-label="Text style options"
+          data-testid="selection-text-style-popover"
+          className="w-[min(34rem,calc(100vw-1rem))]"
+        >
+          <TextFormatToolbar
+            fontSize={textStyleProps.fontSize}
+            fontFamily={textStyleProps.fontFamily}
+            color={textStyleProps.color}
+            bold={textStyleProps.bold}
+            italic={textStyleProps.italic}
+            underline={textStyleProps.underline}
+            align={textStyleProps.align}
+            backgroundColor={textStyleProps.backgroundColor}
+            onChange={textStyleProps.onChange}
+          />
+        </div>
+      ) : null}
 
       {fillProps && fillOpen && !readOnly && !isLocked ? (
         <div

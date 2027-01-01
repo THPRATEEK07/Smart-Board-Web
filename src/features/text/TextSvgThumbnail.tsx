@@ -1,6 +1,6 @@
 import type { TextElement } from '../../core/model';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
-import { BOARD_FONT_FAMILY } from './TextNode';
+import { resolveFontFamilyCss } from './fontCatalog';
 
 export interface TextSvgThumbnailProps {
   element: TextElement;
@@ -28,7 +28,10 @@ export function TextSvgThumbnail({ element, backgroundColor }: TextSvgThumbnailP
         y={element.fontSize}
         fill={fill}
         fontSize={element.fontSize}
-        fontFamily={BOARD_FONT_FAMILY}
+        fontFamily={resolveFontFamilyCss(element.fontFamily)}
+        fontWeight={element.bold ? 'bold' : 'normal'}
+        fontStyle={element.italic ? 'italic' : 'normal'}
+        textDecoration={element.underline ? 'underline' : undefined}
         textAnchor={anchor}
       >
         {lines.map((line, idx) => (

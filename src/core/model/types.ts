@@ -121,6 +121,15 @@ export interface BoardImageElement extends BaseElement {
   crop?: ImageCrop;
 }
 
+export type TextFontId =
+  | 'atkinson'
+  | 'poppins'
+  | 'lora'
+  | 'patrick-hand'
+  | 'jetbrains-mono'
+  | 'fredoka'
+  | 'noto-sans-devanagari';
+
 export interface TextElement extends BaseElement {
   type: 'text';
   text: string;
@@ -129,6 +138,10 @@ export interface TextElement extends BaseElement {
   fontSize: number;
   color: string;
   align?: 'left' | 'center' | 'right';
+  fontFamily?: TextFontId;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
 }
 
 export interface BackupAsset {

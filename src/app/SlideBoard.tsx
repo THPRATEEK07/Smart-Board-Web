@@ -151,6 +151,21 @@ export function SlideBoard({
               ? () => actions.setEditingTextId(selectedText.id)
               : undefined
           }
+          textStyleProps={
+            selectedText && !readOnly
+              ? {
+                  fontSize: selectedText.fontSize,
+                  fontFamily: selectedText.fontFamily ?? 'atkinson',
+                  color: selectedText.color,
+                  bold: Boolean(selectedText.bold),
+                  italic: Boolean(selectedText.italic),
+                  underline: Boolean(selectedText.underline),
+                  align: selectedText.align ?? 'left',
+                  backgroundColor: slide.background.color,
+                  onChange: (patch) => actions.handleUpdateTextStyle([selectedText.id], patch),
+                }
+              : undefined
+          }
           onCrop={
             selectedImage && !readOnly
               ? () => setCroppingImageId(selectedImage.id)
@@ -244,6 +259,7 @@ export function SlideBoard({
           element={editingText}
           viewport={{ scale, offsetX, offsetY }}
           backgroundColor={slide.background.color}
+          onStyleChange={(patch) => actions.handleUpdateTextStyle([editingText.id], patch)}
           onCommit={(text, width, height) =>
             actions.handleCommitTextEdit(editingText.id, text, width, height)
           }

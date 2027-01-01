@@ -25,6 +25,7 @@ import {
   type DeletedSlideInfo,
 } from '../core/store';
 import { insertShapeRespectingInk } from '../features/selection/groupAndLayer';
+import type { TextStylePatch } from '../features/text/TextFormatToolbar';
 import { useSelectionController } from '../features/selection/useSelectionController';
 import { applyCropToImageElement } from '../features/images/cropGeometry';
 import {
@@ -219,6 +220,12 @@ export function useBoardActions({
     (slidePoint: { x: number; y: number }) => {
       if (readOnly) return;
       const toolState = useToolStore.getState();
+      const saved = toolState.textStyle;
+      const bg = backgroundColor ?? DEFAULT_BACKGROUND_COLOR;
+      const safeColor =
+        getContrastRatio(saved.color, bg) < MIN_VISIBLE_CONTRAST_RATIO
+          ? toolState.color
+          : saved.color;
       const textEl: TextElement = {
         id: createId(),
         type: 'text',
@@ -230,10 +237,14 @@ export function useBoardActions({
         scaleY: 1,
         opacity: 1,
         width: 420,
-        height: 96,
-        fontSize: Math.max(36, toolState.strokeWidth * 3.5),
-        color: toolState.color,
-        align: 'left',
+        height: Math.max(96, Math.round(saved.fontSize * 1.8)),
+        fontSize: saved.fontSize,
+        color: safeColor,
+        align: saved.align,
+        fontFamily: saved.fontFamily,
+        bold: saved.bold,
+        italic: saved.italic,
+        underline: saved.underline,
       };
       commitSlideElementsChange(activeSlideId, (draft) => {
         draft.push(textEl);
@@ -242,7 +253,30 @@ export function useBoardActions({
       selection.selectOnly(textEl.id);
       setEditingTextId(textEl.id);
     },
-    [activeSlideId, readOnly, selection, setEditingTextId],
+    [activeSlideId, backgroundColor, readOnly, selection, setEditingTextId],
+  );
+
+  const handleUpdateTextStyle = useCallback(
+    (elementIds: readonly string[], patch: TextStylePatch) => {
+      useToolStore.getState().updateTextStyle(patch);
+      if (readOnly || elementIds.length === 0) return;
+      const idSet = new Set(elementIds);
+      commitSlideElementsChange(activeSlideId, (draft) => {
+        for (const el of draft) {
+          if (el.type !== 'text' || !idSet.has(el.id)) continue;
+          if (patch.fontSize !== undefined) {
+            el.fontSize = Math.min(400, Math.max(8, Math.round(patch.fontSize)));
+          }
+          if (patch.fontFamily !== undefined) el.fontFamily = patch.fontFamily;
+          if (patch.color !== undefined) el.color = patch.color;
+          if (patch.bold !== undefined) el.bold = patch.bold;
+          if (patch.italic !== undefined) el.italic = patch.italic;
+          if (patch.underline !== undefined) el.underline = patch.underline;
+          if (patch.align !== undefined) el.align = patch.align;
+        }
+      });
+    },
+    [activeSlideId, readOnly],
   );
 
   const handleCommitTextEdit = useCallback(
@@ -520,6 +554,7 @@ export function useBoardActions({
     setEditingTextId,
     handleCommitTextEdit,
     handleCancelTextEdit,
+    handleUpdateTextStyle,
     onStylusAutoEnabled,
     liveLayerRef: drawing.liveLayerRef,
     onStagePointerDown,

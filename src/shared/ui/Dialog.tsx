@@ -29,7 +29,8 @@ export function Dialog({
         />
         <RadixDialog.Content
           className={cn(
-            'fixed top-1/2 left-1/2 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2',
+            'fixed top-1/2 left-1/2 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2',
+            !className?.includes('max-w-') && 'max-w-lg',
             'rounded-lg border border-border bg-surface p-6 text-ink shadow-lg',
             'focus-visible:outline-2 focus-visible:outline-focus',
             className,

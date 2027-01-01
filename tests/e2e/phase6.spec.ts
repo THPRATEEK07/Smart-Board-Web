@@ -30,11 +30,27 @@ test('Phase 6: calculator (DEG/RAD), multi-function graph, and KaTeX equation', 
   await page.getByRole('button', { name: 'Add graph to page' }).click();
   await expect(page.getByTestId('selection-menu')).toBeVisible();
 
-  // 3. Equation tab: KaTeX renders locally and inserts readable equation
+  // 3. Equation tab: search, Try an example (quadratic), Sine rule ambiguous case, and Add with steps
   await page.getByRole('button', { name: 'Maths', exact: true }).click();
   await page.getByRole('tab', { name: 'Equation' }).click();
   await expect(page.getByTestId('equation-preview').locator('.katex')).toBeVisible();
+  await page.getByTestId('formula-example-btn').click();
+  await expect(page.getByTestId('formula-result')).toContainText('x = 3 or x = 2');
   await page.screenshot({ path: 'test-results/p6-equation-dialog.png' });
+
+  await page.getByTestId('formula-search').fill('sine rule');
+  await page.getByTestId('formula-option-sine-rule').click();
+  await page.getByTestId('formula-example-btn').click();
+  await expect(page.getByTestId('formula-result')).toContainText('45.58°');
+  await expect(page.getByTestId('formula-result')).toContainText('134.42°');
+  await page.getByRole('button', { name: 'Add with steps' }).click();
+  await expect(page.getByTestId('selection-menu')).toBeVisible();
+
+  // 4. Advanced LaTeX editor remains tucked away and still works
+  await page.getByRole('button', { name: 'Maths', exact: true }).click();
+  await page.getByRole('tab', { name: 'Equation' }).click();
+  await page.getByRole('button', { name: 'Write my own equation (advanced)' }).click();
+  await expect(page.getByTestId('equation-input')).toBeVisible();
   await page.getByRole('button', { name: 'Add equation to page' }).click();
   await expect(page.getByTestId('selection-menu')).toBeVisible();
 

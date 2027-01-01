@@ -27,8 +27,8 @@ export function MathsDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Maths tools"
-      description="Calculator, function graphs, and equations — all working offline."
-      className="max-w-lg"
+      description="Calculator, function graphs, and formulas — all working offline."
+      className="max-h-[92dvh] max-w-2xl overflow-y-auto"
     >
       <div
         role="tablist"

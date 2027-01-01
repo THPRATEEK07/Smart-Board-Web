@@ -13,6 +13,7 @@ export default defineConfig({
       input: {
         home: resolve(__dirname, 'index.html'),
         board: resolve(__dirname, 'board/index.html'),
+        slides: resolve(__dirname, 'slides/index.html'),
         teachers: resolve(__dirname, 'teachers/index.html'),
         maths: resolve(__dirname, 'maths/index.html'),
         annotatePdf: resolve(__dirname, 'annotate-pdf/index.html'),

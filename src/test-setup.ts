@@ -11,6 +11,10 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = ResizeObserverStub;
 }
 
+if (typeof HTMLCanvasElement !== 'undefined' && typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
+  HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+}
+
 afterEach(() => {
   cleanup();
 });

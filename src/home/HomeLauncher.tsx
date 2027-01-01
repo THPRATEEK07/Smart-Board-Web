@@ -5,6 +5,7 @@ import {
   FolderOpen,
   Pencil,
   Plus,
+  Presentation,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -210,6 +211,19 @@ export function HomeLauncher() {
         >
           <Plus className="h-5 w-5" aria-hidden="true" />
           <span>Create new board</span>
+        </Button>
+
+        <Button
+          variant="secondary"
+          disabled={busy}
+          data-testid="home-create-slides-btn"
+          onClick={() => {
+            window.location.href = `${import.meta.env.BASE_URL}slides/`;
+          }}
+          className="min-h-14 px-6 text-lg"
+        >
+          <Presentation className="h-5 w-5" aria-hidden="true" />
+          <span>Create slides</span>
         </Button>
 
         {latest ? (

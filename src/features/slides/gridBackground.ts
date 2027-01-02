@@ -245,3 +245,94 @@ export function drawEndlessGridOnCanvas(
     ctx.stroke();
   }
 }
+
+/**
+ * Returns true if the given endless background pattern is rendered via pure
+ * GPU-composited CSS gradients (0 ms canvas redraw during pan/zoom).
+ */
+export function supportsCssEndlessGrid(pattern: BackgroundPattern | undefined): boolean {
+  return pattern === 'square' || pattern === 'graph' || pattern === 'dot';
+}
+
+/**
+ * Applies a crisp CSS repeating background matching the world-space grid on
+ * Big canvas boards. Updating these properties on a DOM element during wheel,
+ * pinch, and pan gestures avoids redrawing Layer 1 on every frame.
+ */
+export function applyEndlessGridCss(
+  el: HTMLElement,
+  scale: number,
+  offsetX: number,
+  offsetY: number,
+  backgroundColor: string,
+  pattern: BackgroundPattern = 'none',
+): void {
+  el.style.backgroundColor = backgroundColor;
+  if (!supportsCssEndlessGrid(pattern)) {
+    el.style.backgroundImage = 'none';
+    el.style.backgroundSize = '';
+    el.style.backgroundPosition = '';
+    return;
+  }
+
+  const colors = getGridColors(backgroundColor);
+  const safeScale = Math.max(0.05, scale);
+
+  if (pattern === 'square') {
+    const px = 60 * safeScale;
+    if (px < 8) {
+      el.style.backgroundImage = 'none';
+      return;
+    }
+    const lineW = Math.max(1, Math.min(2, 1.5 * safeScale));
+    el.style.backgroundImage = [
+      `linear-gradient(to right, ${colors.minor} ${lineW}px, transparent ${lineW}px)`,
+      `linear-gradient(to bottom, ${colors.minor} ${lineW}px, transparent ${lineW}px)`,
+    ].join(', ');
+    el.style.backgroundSize = `${px}px ${px}px`;
+    el.style.backgroundPosition = `${offsetX}px ${offsetY}px`;
+    return;
+  }
+
+  if (pattern === 'graph') {
+    const minorPx = 24 * safeScale;
+    const majorPx = 120 * safeScale;
+    const majorLine = Math.max(1, Math.min(2.5, 2 * safeScale));
+    const minorLine = Math.max(1, Math.min(1.5, safeScale));
+    const layers: string[] = [];
+    const sizes: string[] = [];
+    const positions: string[] = [];
+    if (minorPx >= 8) {
+      layers.push(
+        `linear-gradient(to right, ${colors.minor} ${minorLine}px, transparent ${minorLine}px)`,
+        `linear-gradient(to bottom, ${colors.minor} ${minorLine}px, transparent ${minorLine}px)`,
+      );
+      sizes.push(`${minorPx}px ${minorPx}px`, `${minorPx}px ${minorPx}px`);
+      positions.push(`${offsetX}px ${offsetY}px`, `${offsetX}px ${offsetY}px`);
+    }
+    if (majorPx >= 10) {
+      layers.push(
+        `linear-gradient(to right, ${colors.major} ${majorLine}px, transparent ${majorLine}px)`,
+        `linear-gradient(to bottom, ${colors.major} ${majorLine}px, transparent ${majorLine}px)`,
+      );
+      sizes.push(`${majorPx}px ${majorPx}px`, `${majorPx}px ${majorPx}px`);
+      positions.push(`${offsetX}px ${offsetY}px`, `${offsetX}px ${offsetY}px`);
+    }
+    el.style.backgroundImage = layers.length > 0 ? layers.join(', ') : 'none';
+    el.style.backgroundSize = sizes.join(', ');
+    el.style.backgroundPosition = positions.join(', ');
+    return;
+  }
+
+  if (pattern === 'dot') {
+    const px = 60 * safeScale;
+    if (px < 10) {
+      el.style.backgroundImage = 'none';
+      return;
+    }
+    const r = Math.max(1.1, Math.min(4.5, 3.5 * safeScale));
+    el.style.backgroundImage = `radial-gradient(circle, ${colors.major} ${r}px, transparent ${r + 0.5}px)`;
+    el.style.backgroundSize = `${px}px ${px}px`;
+    el.style.backgroundPosition = `${offsetX - px / 2}px ${offsetY - px / 2}px`;
+  }
+}

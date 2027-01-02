@@ -72,25 +72,31 @@ export const ShapeNode = memo(function ShapeNode({
                 angle={g.sweepDeg}
                 rotation={-g.arm2Deg}
                 stroke={color}
-                strokeWidth={Math.max(3, sw * 0.55)}
+                strokeWidth={Math.max(0.75, sw * 0.55)}
                 listening={false}
               />
             ) : null}
-            <Text
-              x={g.labelPos.x}
-              y={g.labelPos.y}
-              offsetX={34}
-              offsetY={16}
-              width={68}
-              align="center"
-              rotation={-element.rotation}
-              text={`${Math.round(g.sweepDeg)}°`}
-              fontSize={28}
-              fontStyle="bold"
-              fontFamily="Atkinson Hyperlegible, sans-serif"
-              fill={color}
-              listening={false}
-            />
+            {(() => {
+              const labelSize = Math.max(4, Math.min(280, Math.min(w, h) * 0.082));
+              const labelW = labelSize * 2.45;
+              return (
+                <Text
+                  x={g.labelPos.x}
+                  y={g.labelPos.y}
+                  offsetX={labelW / 2}
+                  offsetY={labelSize * 0.57}
+                  width={labelW}
+                  align="center"
+                  rotation={-element.rotation}
+                  text={`${Math.round(g.sweepDeg)}°`}
+                  fontSize={labelSize}
+                  fontStyle="bold"
+                  fontFamily="Atkinson Hyperlegible, sans-serif"
+                  fill={color}
+                  listening={false}
+                />
+              );
+            })()}
           </>
         );
       })() : null}
@@ -153,7 +159,7 @@ export const ShapeNode = memo(function ShapeNode({
           closed={p.closed}
           fill={spec.fillSilhouette || !p.closed ? undefined : resolvedFill}
           stroke={color}
-          strokeWidth={p.dashed ? Math.max(3, sw * 0.7) : sw}
+          strokeWidth={p.dashed ? Math.max(0.75, sw * 0.7) : sw}
           dash={p.dashed ? dash : undefined}
           lineCap="round"
           lineJoin="round"
@@ -167,9 +173,9 @@ export const ShapeNode = memo(function ShapeNode({
           points={a}
           stroke={color}
           fill={color}
-          strokeWidth={Math.max(4, sw * 0.8)}
-          pointerLength={Math.max(16, sw * 2)}
-          pointerWidth={Math.max(14, sw * 1.8)}
+          strokeWidth={Math.max(0.8, sw * 0.8)}
+          pointerLength={Math.max(3, sw * 2)}
+          pointerWidth={Math.max(2.5, sw * 1.8)}
           lineCap="round"
           listening={false}
         />
@@ -179,7 +185,7 @@ export const ShapeNode = memo(function ShapeNode({
         <Shape
           key={`c-${i}`}
           stroke={color}
-          strokeWidth={c.dashed ? Math.max(3, sw * 0.7) : sw}
+          strokeWidth={c.dashed ? Math.max(0.75, sw * 0.7) : sw}
           dash={c.dashed ? dash : undefined}
           lineCap="round"
           listening={false}
@@ -192,19 +198,22 @@ export const ShapeNode = memo(function ShapeNode({
         />
       ))}
 
-      {spec?.labels.map((lbl, i) => (
-        <Text
-          key={`l-${i}`}
-          x={lbl.x}
-          y={lbl.y}
-          text={lbl.text}
-          fontSize={lbl.size ?? 24}
-          fontStyle="bold"
-          fontFamily="Atkinson Hyperlegible, sans-serif"
-          fill={color}
-          listening={false}
-        />
-      ))}
+      {spec?.labels.map((lbl, i) => {
+        const labelScale = Math.max(0.2, Math.min(12, h / (element.shape === 'number-line' ? 110 : 360)));
+        return (
+          <Text
+            key={`l-${i}`}
+            x={lbl.x}
+            y={lbl.y}
+            text={lbl.text}
+            fontSize={(lbl.size ?? 24) * labelScale}
+            fontStyle="bold"
+            fontFamily="Atkinson Hyperlegible, sans-serif"
+            fill={color}
+            listening={false}
+          />
+        );
+      })}
     </Group>
   );
 });

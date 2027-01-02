@@ -3,6 +3,7 @@ import {
   type Point2D,
   type ViewportState,
 } from '../../core/canvas/coordinates';
+import { getEffectiveShapeMetrics } from '../../core/canvas/zoomSizing';
 import type { ShapeElement, ShapeKind, Slide } from '../../core/model';
 import { createId } from '../../shared/utils/id';
 import { isFillableShape } from './shapePaths';
@@ -80,8 +81,16 @@ export function createCenteredShape(
   color: string,
   strokeWidth: number,
   fill?: { color: string | null; opacity: number },
+  isCanvas = false,
 ): ShapeElement {
   const entry = getShapeCatalogEntry(kind);
+  const metrics = getEffectiveShapeMetrics(
+    entry.defaultWidth,
+    entry.defaultHeight,
+    strokeWidth,
+    viewport.scale,
+    isCanvas,
+  );
   const centerScreen: Point2D =
     viewport.containerWidth > 0 && viewport.containerHeight > 0
       ? { x: viewport.containerWidth / 2, y: viewport.containerHeight / 2 }
@@ -90,17 +99,18 @@ export function createCenteredShape(
           y: (slide.height / 2) * viewport.scale + viewport.offsetY,
         };
   const centerSlide = screenToSlide(centerScreen, viewport);
-  const x = Math.max(
-    24,
-    Math.min(slide.width - entry.defaultWidth - 24, centerSlide.x - entry.defaultWidth / 2),
-  );
-  const y = Math.max(
-    24,
-    Math.min(
-      slide.height - entry.defaultHeight - 24,
-      centerSlide.y - entry.defaultHeight / 2,
-    ),
-  );
+  const x = isCanvas
+    ? centerSlide.x - metrics.width / 2
+    : Math.max(
+        24,
+        Math.min(slide.width - metrics.width - 24, centerSlide.x - metrics.width / 2),
+      );
+  const y = isCanvas
+    ? centerSlide.y - metrics.height / 2
+    : Math.max(
+        24,
+        Math.min(slide.height - metrics.height - 24, centerSlide.y - metrics.height / 2),
+      );
 
   return {
     id: createId(),
@@ -112,10 +122,10 @@ export function createCenteredShape(
     scaleX: 1,
     scaleY: 1,
     opacity: 1,
-    width: entry.defaultWidth,
-    height: entry.defaultHeight,
+    width: metrics.width,
+    height: metrics.height,
     color,
-    strokeWidth: Math.max(4, strokeWidth),
+    strokeWidth: metrics.strokeWidth,
     ...(fill?.color && isFillableShape(kind)
       ? { fillColor: fill.color, fillOpacity: Math.min(1, Math.max(0.05, fill.opacity)) }
       : {}),

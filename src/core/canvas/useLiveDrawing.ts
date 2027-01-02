@@ -20,9 +20,11 @@ import {
   simplifyForFreehand,
   traceSmoothOutline,
 } from './strokeGeometry';
+import { getEffectiveStrokeWidth } from './zoomSizing';
 
 export interface UseLiveDrawingOptions {
   backgroundColor: string;
+  isCanvas?: boolean;
   readOnly?: boolean;
   onCommitStroke: (stroke: Stroke) => void;
   onEraseAtPoint?: (slidePoint: { x: number; y: number }) => void;
@@ -74,6 +76,7 @@ function extractSlidePoint(
  */
 export function useLiveDrawing({
   backgroundColor,
+  isCanvas = false,
   readOnly = false,
   onCommitStroke,
   onEraseAtPoint,
@@ -175,15 +178,16 @@ export function useLiveDrawing({
       const { point, hasRealPressure } = extractSlidePoint(event.nativeEvent, rect);
       hasRealPressureRef.current = hasRealPressure;
       pointsRef.current = [point];
+      const vpScale = useViewportStore.getState().scale;
       strokeMetaRef.current = {
         tool: toolState.writingTool,
         color: toolState.color,
-        width: toolState.strokeWidth,
+        width: getEffectiveStrokeWidth(toolState.strokeWidth, vpScale, isCanvas),
         opacity: toolState.opacity,
       };
       scheduleDraw();
     },
-    [onEraseAtPoint, readOnly, scheduleDraw],
+    [isCanvas, onEraseAtPoint, readOnly, scheduleDraw],
   );
 
   const handlePointerMove = useCallback(

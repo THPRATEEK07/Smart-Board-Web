@@ -2,7 +2,11 @@ import { memo, useMemo } from 'react';
 import { Shape } from 'react-konva';
 import { resolveVisibleStrokeColor } from '../../shared/tokens/contrast';
 import type { Stroke } from '../model';
-import { getStrokeOutline, traceSmoothOutline } from './strokeGeometry';
+import {
+  getCachedStrokeOutline,
+  getCachedStrokePath2D,
+  traceSmoothOutline,
+} from './strokeGeometry';
 
 export interface StrokeShapeProps {
   stroke: Stroke;
@@ -13,13 +17,17 @@ export const StrokeShape = memo(function StrokeShape({
   stroke,
   backgroundColor,
 }: StrokeShapeProps) {
-  const outline = useMemo(() => {
+  const { outline, path2d } = useMemo(() => {
     const hasPressure = stroke.points.some((pt) => pt.pressure !== 0.5);
-    return getStrokeOutline(stroke.points, stroke.width, {
+    const opts = {
       simulatePressure: !hasPressure,
       last: true,
       tool: stroke.tool,
-    });
+    };
+    return {
+      outline: getCachedStrokeOutline(stroke.points, stroke.width, opts),
+      path2d: getCachedStrokePath2D(stroke.points, stroke.width, opts),
+    };
   }, [stroke.points, stroke.tool, stroke.width]);
 
   const visibleColor = resolveVisibleStrokeColor(stroke.color, backgroundColor);
@@ -40,6 +48,12 @@ export const StrokeShape = memo(function StrokeShape({
       listening={false}
       perfectDrawEnabled={false}
       sceneFunc={(ctx, shape) => {
+        if (path2d && ctx._context) {
+          ctx._context.fillStyle = visibleColor;
+          ctx._context.globalAlpha *= effectiveOpacity;
+          ctx._context.fill(path2d);
+          return;
+        }
         traceSmoothOutline(ctx, outline);
         ctx.fillShape(shape);
       }}

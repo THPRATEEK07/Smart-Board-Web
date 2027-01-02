@@ -26,7 +26,7 @@ export const strokeSchema = baseElementSchema.extend({
   type: z.literal('stroke'),
   tool: z.enum(['pen', 'pencil', 'marker', 'highlighter']),
   color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
-  width: z.number().finite().positive().max(400),
+  width: z.number().finite().positive().max(800),
   points: z.array(strokePointSchema).min(1),
 });
 
@@ -67,10 +67,10 @@ export const shapeKindSchema = z.enum([
 export const shapeSchema = baseElementSchema.extend({
   type: z.literal('shape'),
   shape: shapeKindSchema,
-  width: z.number().finite().positive().max(10000),
-  height: z.number().finite().positive().max(10000),
+  width: z.number().finite().positive().max(50000),
+  height: z.number().finite().positive().max(50000),
   color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
-  strokeWidth: z.number().finite().positive().max(200),
+  strokeWidth: z.number().finite().positive().max(600),
   fillColor: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour')
@@ -120,9 +120,9 @@ export const textFontIdSchema = z.enum([
 export const textElementSchema = baseElementSchema.extend({
   type: z.literal('text'),
   text: z.string().max(10000),
-  width: z.number().finite().positive().max(10000),
-  height: z.number().finite().positive().max(10000),
-  fontSize: z.number().finite().min(8).max(400),
+  width: z.number().finite().positive().max(50000),
+  height: z.number().finite().positive().max(50000),
+  fontSize: z.number().finite().min(2).max(1200),
   color: z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, 'Invalid hex colour'),
   align: z.enum(['left', 'center', 'right']).optional(),
   fontFamily: textFontIdSchema.optional(),

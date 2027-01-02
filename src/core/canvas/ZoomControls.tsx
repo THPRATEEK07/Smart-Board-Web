@@ -8,6 +8,7 @@ export interface ZoomControlsProps {
   onZoomOut: () => void;
   onResetScreen: () => void;
   compact?: boolean;
+  zoomLabelRef?: React.RefObject<HTMLSpanElement | null>;
 }
 
 export function ZoomControls({
@@ -15,6 +16,7 @@ export function ZoomControls({
   onZoomOut,
   onResetScreen,
   compact = false,
+  zoomLabelRef,
 }: ZoomControlsProps) {
   const scale = useViewportStore((state) => state.scale);
   const percent = Math.round(scale * 100);
@@ -47,7 +49,7 @@ export function ZoomControls({
         data-testid="zoom-percent"
         className="min-w-14 text-center text-sm font-bold text-ink select-none"
       >
-        {percent}%
+        {zoomLabelRef ? <span ref={zoomLabelRef} /> : `${percent}%`}
       </span>
 
       <button

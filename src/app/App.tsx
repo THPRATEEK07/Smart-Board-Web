@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { screenToSlide } from '../core/canvas/coordinates';
+import { getEffectiveTextSize, getZoomCompensatedSize } from '../core/canvas/zoomSizing';
 import { computeAllElementsBounds } from '../core/canvas/viewportCulling';
 import { getSelectionBounds } from '../features/selection/selectionGeometry';
 import { commitSlideElementsChange, redoCurrentSlide, undoCurrentSlide } from '../core/history/historyStore';
@@ -42,9 +43,13 @@ interface NoticeState {
   tone: ToastTone;
 }
 
+function LandscapeZoomProperties(props: React.ComponentProps<typeof PropertiesPanel>) {
+  const zoomScale = useViewportStore((state) => state.scale);
+  return <PropertiesPanel {...props} zoomPercent={Math.round(zoomScale * 100)} />;
+}
+
 export function App() {
   const { mode: layout, isPhone, isLandscapePhone } = useViewportLayout();
-  const zoomScale = useViewportStore((state) => state.scale);
   const activeSlideId = useDocumentStore((state) => state.activeSlideId);
   const projectId = useDocumentStore((state) => state.project.id);
   const projectName = useDocumentStore((state) => state.project.name);
@@ -93,6 +98,7 @@ export function App() {
   const actions = useBoardActions({
     activeSlideId,
     backgroundColor: activeSlide?.background.color,
+    isCanvas,
     readOnly,
     onSlideDeleted: (removed) => {
       setNotice(null);
@@ -174,22 +180,38 @@ export function App() {
         vp,
       );
       const toolState = useToolStore.getState();
-      const preferredSize = text.includes('\n') ? 32 : 42;
+      const basePreferred = text.includes('\n') ? 32 : 42;
+      const preferredSize = getEffectiveTextSize(basePreferred, vp.scale, isCanvas);
+      const fitW = isCanvas
+        ? Math.max(400, (vp.containerWidth || 1200) / Math.max(0.1, vp.scale))
+        : activeSlide.width;
+      const fitH = isCanvas
+        ? Math.max(300, (vp.containerHeight || 800) / Math.max(0.1, vp.scale))
+        : activeSlide.height;
       const bounds = measureTextElementBounds(
         text,
         preferredSize,
-        activeSlide.width,
-        activeSlide.height,
-        { fontFamily: 'atkinson' },
+        fitW,
+        fitH,
+        {
+          fontFamily: 'atkinson',
+          minFontSize: isCanvas
+            ? getEffectiveTextSize(20, vp.scale, true)
+            : 20,
+        },
       );
-      const x = Math.max(
-        40,
-        Math.min(activeSlide.width - bounds.width - 40, center.x - bounds.width / 2),
-      );
-      const y = Math.max(
-        40,
-        Math.min(activeSlide.height - bounds.height - 40, center.y - bounds.height / 2),
-      );
+      const x = isCanvas
+        ? center.x - bounds.width / 2
+        : Math.max(
+            40,
+            Math.min(activeSlide.width - bounds.width - 40, center.x - bounds.width / 2),
+          );
+      const y = isCanvas
+        ? center.y - bounds.height / 2
+        : Math.max(
+            40,
+            Math.min(activeSlide.height - bounds.height - 40, center.y - bounds.height / 2),
+          );
       const el: TextElement = {
         id: createId(),
         type: 'text',
@@ -212,21 +234,28 @@ export function App() {
       toolState.setActiveTool('select');
       actions.selection.selectOnly(el.id);
     },
-    [actions.selection, activeSlide, activeSlideId, readOnly],
+    [actions.selection, activeSlide, activeSlideId, isCanvas, readOnly],
   );
 
   const handleInsertGraphBlob = useCallback(
     async (blob: Blob, width: number, height: number, alt: string) => {
       if (readOnly || !activeSlide) return;
       const assetId = await saveImageAsset(blob, 'image/png');
-      const fitW = Math.min(activeSlide.width * 0.6, width);
+      const vp = useViewportStore.getState();
+      const center = screenToSlide(
+        { x: vp.containerWidth / 2 || 600, y: vp.containerHeight / 2 || 360 },
+        vp,
+      );
+      const fitW = isCanvas
+        ? getZoomCompensatedSize(Math.min((vp.containerWidth || 1000) * 0.6, width), vp.scale, true)
+        : Math.min(activeSlide.width * 0.6, width);
       const fitH = (height / Math.max(1, width)) * fitW;
       const imgEl: BoardImageElement = {
         id: createId(),
         type: 'image',
         assetId,
-        x: (activeSlide.width - fitW) / 2,
-        y: (activeSlide.height - fitH) / 2,
+        x: isCanvas ? center.x - fitW / 2 : (activeSlide.width - fitW) / 2,
+        y: isCanvas ? center.y - fitH / 2 : (activeSlide.height - fitH) / 2,
         rotation: 0,
         scaleX: 1,
         scaleY: 1,
@@ -241,7 +270,7 @@ export function App() {
       useToolStore.getState().setActiveTool('select');
       actions.selection.selectOnly(imgEl.id);
     },
-    [actions.selection, activeSlide, activeSlideId, readOnly],
+    [actions.selection, activeSlide, activeSlideId, isCanvas, readOnly],
   );
 
   const handleInsertSearchImage = useCallback(
@@ -258,12 +287,24 @@ export function App() {
         { x: vp.containerWidth / 2 || 600, y: vp.containerHeight / 2 || 360 },
         vp,
       );
-      const maxW = Math.min(activeSlide.width * 0.55, 820);
-      const scale = Math.min(1, maxW / Math.max(1, processed.data.width));
-      const w = Math.round(processed.data.width * scale);
-      const h = Math.round(processed.data.height * scale);
-      const x = Math.max(40, Math.min(activeSlide.width - w - 40, center.x - w / 2));
-      const y = Math.max(40, Math.min(activeSlide.height - h - 76, center.y - h / 2));
+      const safeScale = Math.max(0.1, vp.scale);
+      const maxW = isCanvas
+        ? ((vp.containerWidth || 1200) * 0.55) / safeScale
+        : Math.min(activeSlide.width * 0.55, 820);
+      const ratio = isCanvas
+        ? Math.min(1 / safeScale, maxW / Math.max(1, processed.data.width))
+        : Math.min(1, maxW / Math.max(1, processed.data.width));
+      const w = Math.round(processed.data.width * ratio);
+      const h = Math.round(processed.data.height * ratio);
+      const x = isCanvas
+        ? center.x - w / 2
+        : Math.max(40, Math.min(activeSlide.width - w - 40, center.x - w / 2));
+      const y = isCanvas
+        ? center.y - h / 2
+        : Math.max(40, Math.min(activeSlide.height - h - 76, center.y - h / 2));
+      const creditFontSize = getEffectiveTextSize(18, vp.scale, isCanvas);
+      const creditGap = getZoomCompensatedSize(10, vp.scale, isCanvas);
+      const creditH = getZoomCompensatedSize(44, vp.scale, isCanvas);
       const imgEl: BoardImageElement = {
         id: createId(),
         type: 'image',
@@ -290,14 +331,14 @@ export function App() {
             type: 'text',
             text: `Credit: ${meta.credit}`,
             x,
-            y: y + h + 10,
+            y: y + h + creditGap,
             rotation: 0,
             scaleX: 1,
             scaleY: 1,
             opacity: 0.85,
-            width: Math.max(240, w),
-            height: 44,
-            fontSize: 18,
+            width: Math.max(getZoomCompensatedSize(240, vp.scale, isCanvas), w),
+            height: creditH,
+            fontSize: creditFontSize,
             color: useToolStore.getState().color,
             align: 'left',
           });
@@ -307,7 +348,7 @@ export function App() {
       actions.selection.selectOnly(imgEl.id);
       setNotice({ message: 'Image added and saved on this device.', tone: 'success' });
     },
-    [actions.selection, activeSlide, activeSlideId, readOnly],
+    [actions.selection, activeSlide, activeSlideId, isCanvas, readOnly],
   );
 
   const handleInsertArticleText = useCallback(
@@ -547,7 +588,7 @@ export function App() {
         title={isLandscapePhone ? 'Menu' : 'Options'}
         side={isPhone && !isLandscapePhone ? 'bottom' : 'right'}
       >
-        <PropertiesPanel
+        <LandscapeZoomProperties
           slideId={activeSlideId}
           backgroundColor={activeSlide.background.color}
           elementCount={activeSlide.elements.length}
@@ -572,7 +613,6 @@ export function App() {
             setOptionsSheetOpen(false);
             setHelpOpen(true);
           }}
-          zoomPercent={Math.round(zoomScale * 100)}
           onZoomStep={
             isLandscapePhone
               ? (factor) => {

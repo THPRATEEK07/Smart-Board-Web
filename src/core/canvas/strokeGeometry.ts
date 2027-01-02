@@ -9,13 +9,15 @@ import { createId } from '../../shared/utils/id';
 import type { Point2D } from './coordinates';
 
 export function getToolOutlineParams(tool: StrokeTool, width: number) {
-  // Keep very thin strokes (1–2 slide units) smooth and visible on phones/zoomed-out views
-  // without altering stored widths of existing saved strokes.
+  // Keep very thin Page board strokes (1–2.5 slide units) smooth and visible.
+  // Big canvas zoomed-in strokes saved below 1 canvas unit preserve their exact
+  // scaled width so they match the thickness chosen on screen.
+  const isZoomedCanvasThin = width < 1;
   const fineGuard = width <= 2.5 ? 0.12 : undefined;
   switch (tool) {
     case 'pencil':
       return {
-        size: Math.max(1.5, width * 0.78),
+        size: isZoomedCanvasThin ? Math.max(0.2, width * 0.78) : Math.max(1.5, width * 0.78),
         thinning: fineGuard ?? 0.25,
         smoothing: 0.45,
         streamline: 0.48,
@@ -23,7 +25,7 @@ export function getToolOutlineParams(tool: StrokeTool, width: number) {
       };
     case 'marker':
       return {
-        size: Math.max(2, width * 1.35),
+        size: isZoomedCanvasThin ? Math.max(0.25, width * 1.35) : Math.max(2, width * 1.35),
         thinning: fineGuard ?? 0.12,
         smoothing: 0.6,
         streamline: 0.55,
@@ -31,7 +33,7 @@ export function getToolOutlineParams(tool: StrokeTool, width: number) {
       };
     case 'highlighter':
       return {
-        size: Math.max(4, width * 2.4),
+        size: isZoomedCanvasThin ? Math.max(0.5, width * 2.4) : Math.max(4, width * 2.4),
         thinning: 0,
         smoothing: 0.65,
         streamline: 0.6,
@@ -40,13 +42,98 @@ export function getToolOutlineParams(tool: StrokeTool, width: number) {
     case 'pen':
     default:
       return {
-        size: Math.max(1.5, width),
+        size: isZoomedCanvasThin ? Math.max(0.2, width) : Math.max(1.5, width),
         thinning: fineGuard ?? 0.45,
         smoothing: width <= 2.5 ? 0.6 : 0.5,
         streamline: 0.52,
         cap: true,
       };
   }
+}
+
+interface CachedOutlineEntry {
+  outline: number[][];
+  path2d: Path2D | null;
+}
+
+// WeakMap keyed by the immutable stroke.points array so removed strokes are GC'd
+// automatically and edits (which produce new arrays via Immer) never read stale paths.
+const strokeOutlineCache = new WeakMap<
+  readonly StrokePoint[],
+  Map<string, CachedOutlineEntry>
+>();
+
+let cacheHitsForTests = 0;
+let cacheMissesForTests = 0;
+
+export function getStrokeCacheStats(): { hits: number; misses: number } {
+  return { hits: cacheHitsForTests, misses: cacheMissesForTests };
+}
+
+export function resetStrokeCacheStats(): void {
+  cacheHitsForTests = 0;
+  cacheMissesForTests = 0;
+}
+
+function buildPath2DFromOutline(outline: readonly number[][]): Path2D | null {
+  if (typeof Path2D === 'undefined' || outline.length < 2) return null;
+  const path = new Path2D();
+  traceSmoothOutline(path, outline);
+  return path;
+}
+
+function getOrCreateCachedEntry(
+  points: readonly StrokePoint[],
+  width: number,
+  options?: { simulatePressure?: boolean; last?: boolean; tool?: StrokeTool },
+): CachedOutlineEntry {
+  const tool = options?.tool ?? 'pen';
+  const sim = options?.simulatePressure ?? false;
+  const last = options?.last ?? true;
+  const key = `${tool}|${width}|${sim ? 1 : 0}|${last ? 1 : 0}`;
+
+  let byKey = strokeOutlineCache.get(points);
+  if (!byKey) {
+    byKey = new Map();
+    strokeOutlineCache.set(points, byKey);
+  }
+  const existing = byKey.get(key);
+  if (existing) {
+    cacheHitsForTests += 1;
+    return existing;
+  }
+  cacheMissesForTests += 1;
+  const outline = getStrokeOutline(points, width, options);
+  const entry: CachedOutlineEntry = {
+    outline,
+    path2d: buildPath2DFromOutline(outline),
+  };
+  byKey.set(key, entry);
+  return entry;
+}
+
+/**
+ * Returns a cached perfect-freehand outline keyed by the stroke's points array
+ * reference and rendering parameters. Avoids recalculating outlines on pan/zoom.
+ */
+export function getCachedStrokeOutline(
+  points: readonly StrokePoint[],
+  width: number,
+  options?: { simulatePressure?: boolean; last?: boolean; tool?: StrokeTool },
+): number[][] {
+  return getOrCreateCachedEntry(points, width, options).outline;
+}
+
+/**
+ * Returns a cached native Path2D (or null in environments without Path2D) for
+ * ultra-fast direct Canvas 2D stroke rendering on Big canvas boards.
+ */
+export function getCachedStrokePath2D(
+  points: readonly StrokePoint[],
+  width: number,
+  options?: { simulatePressure?: boolean; last?: boolean; tool?: StrokeTool },
+): Path2D | null {
+  return getOrCreateCachedEntry(points, width, options).path2d;
 }
 
 /**
@@ -138,7 +225,7 @@ export function flattenOutline(outline: readonly number[][]): number[] {
  */
 export function traceSmoothOutline(
   ctx: {
-    beginPath: () => void;
+    beginPath?: () => void;
     moveTo: (x: number, y: number) => void;
     quadraticCurveTo: (cpx: number, cpy: number, x: number, y: number) => void;
     closePath: () => void;
@@ -149,7 +236,7 @@ export function traceSmoothOutline(
   const first = outline[0];
   if (!first || first[0] === undefined || first[1] === undefined) return;
 
-  ctx.beginPath();
+  ctx.beginPath?.();
   ctx.moveTo(first[0], first[1]);
   for (let i = 0; i < outline.length; i += 1) {
     const curr = outline[i];

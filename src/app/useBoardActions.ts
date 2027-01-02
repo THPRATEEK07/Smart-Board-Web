@@ -7,6 +7,11 @@ import { screenToSlide, type Point2D } from '../core/canvas/coordinates';
 import { useLaserPointer } from '../core/canvas/useLaserPointer';
 import { useLiveDrawing } from '../core/canvas/useLiveDrawing';
 import {
+  getEffectiveStrokeWidth,
+  getEffectiveTextSize,
+  getZoomCompensatedSize,
+} from '../core/canvas/zoomSizing';
+import {
   commitSlideElementsChange,
   recordElementsSnapshotEntry,
 } from '../core/history/historyStore';
@@ -46,6 +51,7 @@ import { DEFAULT_BACKGROUND_COLOR } from '../shared/tokens/palette';
 export interface UseBoardActionsOptions {
   activeSlideId: string;
   backgroundColor: string | undefined;
+  isCanvas?: boolean;
   readOnly: boolean;
   onSlideDeleted: (removed: DeletedSlideInfo) => void;
   onStylusAutoEnabled?: () => void;
@@ -54,6 +60,7 @@ export interface UseBoardActionsOptions {
 export function useBoardActions({
   activeSlideId,
   backgroundColor,
+  isCanvas = false,
   readOnly,
   onSlideDeleted,
   onStylusAutoEnabled,
@@ -208,6 +215,7 @@ export function useBoardActions({
 
   const drawing = useLiveDrawing({
     backgroundColor: backgroundColor ?? DEFAULT_BACKGROUND_COLOR,
+    isCanvas,
     readOnly,
     onCommitStroke: handleCommitStroke,
     onEraseAtPoint: handleEraseAtPoint,
@@ -220,25 +228,32 @@ export function useBoardActions({
     (slidePoint: { x: number; y: number }) => {
       if (readOnly) return;
       const toolState = useToolStore.getState();
+      const vpScale = useViewportStore.getState().scale;
       const saved = toolState.textStyle;
       const bg = backgroundColor ?? DEFAULT_BACKGROUND_COLOR;
       const safeColor =
         getContrastRatio(saved.color, bg) < MIN_VISIBLE_CONTRAST_RATIO
           ? toolState.color
           : saved.color;
+      const effectiveFontSize = getEffectiveTextSize(saved.fontSize, vpScale, isCanvas);
+      const effectiveWidth = getZoomCompensatedSize(420, vpScale, isCanvas);
+      const effectiveHeight = Math.max(
+        getZoomCompensatedSize(96, vpScale, isCanvas),
+        Math.round(effectiveFontSize * 1.8),
+      );
       const textEl: TextElement = {
         id: createId(),
         type: 'text',
         text: '',
-        x: Math.max(24, slidePoint.x),
-        y: Math.max(24, slidePoint.y),
+        x: isCanvas ? slidePoint.x : Math.max(24, slidePoint.x),
+        y: isCanvas ? slidePoint.y : Math.max(24, slidePoint.y),
         rotation: 0,
         scaleX: 1,
         scaleY: 1,
         opacity: 1,
-        width: 420,
-        height: Math.max(96, Math.round(saved.fontSize * 1.8)),
-        fontSize: saved.fontSize,
+        width: effectiveWidth,
+        height: effectiveHeight,
+        fontSize: effectiveFontSize,
         color: safeColor,
         align: saved.align,
         fontFamily: saved.fontFamily,
@@ -253,7 +268,7 @@ export function useBoardActions({
       selection.selectOnly(textEl.id);
       setEditingTextId(textEl.id);
     },
-    [activeSlideId, backgroundColor, readOnly, selection, setEditingTextId],
+    [activeSlideId, backgroundColor, isCanvas, readOnly, selection, setEditingTextId],
   );
 
   const handleUpdateTextStyle = useCallback(
@@ -327,10 +342,16 @@ export function useBoardActions({
     setPolygonDraftPoints((prev) => {
       if (prev.length < 3 || readOnly) return [];
       const toolState = useToolStore.getState();
-      const shape = createCustomPolygonShape(prev, toolState.color, toolState.strokeWidth, {
-        color: toolState.shapeFillColor,
-        opacity: toolState.shapeFillOpacity,
-      });
+      const vpScale = useViewportStore.getState().scale;
+      const shape = createCustomPolygonShape(
+        prev,
+        toolState.color,
+        getEffectiveStrokeWidth(Math.max(4, toolState.strokeWidth), vpScale, isCanvas),
+        {
+          color: toolState.shapeFillColor,
+          opacity: toolState.shapeFillOpacity,
+        },
+      );
       if (shape) {
         commitSlideElementsChange(activeSlideId, (draft) => {
           insertShapeRespectingInk(draft, shape);
@@ -340,7 +361,7 @@ export function useBoardActions({
       }
       return [];
     });
-  }, [activeSlideId, readOnly, selection]);
+  }, [activeSlideId, isCanvas, readOnly, selection]);
 
   const handleStartPolygon = useCallback(() => {
     if (readOnly) return;
@@ -449,6 +470,7 @@ export function useBoardActions({
         toolState.color,
         toolState.strokeWidth,
         { color: toolState.shapeFillColor, opacity: toolState.shapeFillOpacity },
+        isCanvas,
       );
       commitSlideElementsChange(activeSlideId, (draft) => {
         insertShapeRespectingInk(draft, shape);
@@ -456,7 +478,7 @@ export function useBoardActions({
       toolState.setActiveTool('select');
       selection.selectOnly(shape.id);
     },
-    [activeSlideId, readOnly, selection],
+    [activeSlideId, isCanvas, readOnly, selection],
   );
 
   const handleAddImageFile = useCallback(
@@ -472,7 +494,7 @@ export function useBoardActions({
 
       try {
         const vp = useViewportStore.getState();
-        const imageEl = await createCenteredImageElement(processed.data, slide, vp);
+        const imageEl = await createCenteredImageElement(processed.data, slide, vp, isCanvas);
         commitSlideElementsChange(activeSlideId, (draft) => {
           draft.unshift(imageEl);
         });
@@ -486,7 +508,7 @@ export function useBoardActions({
         };
       }
     },
-    [activeSlideId, readOnly, selection],
+    [activeSlideId, isCanvas, readOnly, selection],
   );
 
   const handleApplyImageCrop = useCallback(

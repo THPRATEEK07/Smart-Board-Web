@@ -51,9 +51,9 @@ export function TextEditorOverlay({
 
   const topLeft = slideToScreen({ x: element.x, y: element.y }, viewport);
   const color = resolveVisibleStrokeColor(element.color, backgroundColor);
-  const scaledW = Math.max(180, element.width * element.scaleX * viewport.scale);
-  const scaledH = Math.max(60, element.height * element.scaleY * viewport.scale);
-  const scaledFont = Math.max(12, element.fontSize * element.scaleY * viewport.scale);
+  const scaledW = Math.max(120, element.width * element.scaleX * viewport.scale);
+  const scaledH = Math.max(40, element.height * element.scaleY * viewport.scale);
+  const scaledFont = Math.max(6, element.fontSize * element.scaleY * viewport.scale);
 
   const finish = () => {
     if (committedRef.current) return;

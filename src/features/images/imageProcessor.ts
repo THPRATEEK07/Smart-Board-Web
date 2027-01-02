@@ -199,14 +199,24 @@ export async function createCenteredImageElement(
   processed: ProcessedImage,
   slide: Slide,
   viewport: ViewportState & { containerWidth: number; containerHeight: number },
+  isCanvas = false,
 ): Promise<BoardImageElement> {
   const assetId = await saveImageAsset(processed.blob, processed.mimeType);
 
-  const maxSlideW = slide.width * 0.65;
-  const maxSlideH = slide.height * 0.65;
-  const fitRatio = Math.min(1, maxSlideW / processed.width, maxSlideH / processed.height);
-  const width = Math.max(80, Math.round(processed.width * fitRatio));
-  const height = Math.max(80, Math.round(processed.height * fitRatio));
+  const safeScale = Math.max(0.1, viewport.scale);
+  const maxSlideW =
+    isCanvas && viewport.containerWidth > 0
+      ? (viewport.containerWidth * 0.6) / safeScale
+      : slide.width * 0.65;
+  const maxSlideH =
+    isCanvas && viewport.containerHeight > 0
+      ? (viewport.containerHeight * 0.6) / safeScale
+      : slide.height * 0.65;
+  const fitRatio = isCanvas
+    ? Math.min(maxSlideW / processed.width, maxSlideH / processed.height, 1 / safeScale)
+    : Math.min(1, maxSlideW / processed.width, maxSlideH / processed.height);
+  const width = Math.max(isCanvas ? 20 : 80, Math.round(processed.width * fitRatio));
+  const height = Math.max(isCanvas ? 20 : 80, Math.round(processed.height * fitRatio));
 
   const centerScreen: Point2D =
     viewport.containerWidth > 0 && viewport.containerHeight > 0
@@ -216,8 +226,12 @@ export async function createCenteredImageElement(
           y: (slide.height / 2) * viewport.scale + viewport.offsetY,
         };
   const centerSlide = screenToSlide(centerScreen, viewport);
-  const x = Math.max(24, Math.min(slide.width - width - 24, centerSlide.x - width / 2));
-  const y = Math.max(24, Math.min(slide.height - height - 24, centerSlide.y - height / 2));
+  const x = isCanvas
+    ? centerSlide.x - width / 2
+    : Math.max(24, Math.min(slide.width - width - 24, centerSlide.x - width / 2));
+  const y = isCanvas
+    ? centerSlide.y - height / 2
+    : Math.max(24, Math.min(slide.height - height - 24, centerSlide.y - height / 2));
 
   return {
     id: createId(),

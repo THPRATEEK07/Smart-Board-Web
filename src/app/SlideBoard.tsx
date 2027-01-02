@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { BoardStage } from '../core/canvas/BoardStage';
+import { StrokeBatchShape } from '../core/canvas/StrokeBatchLayer';
 import { StrokeShape } from '../core/canvas/StrokeShape';
 import {
   getVisibleElements,
   getVisibleWorldRect,
 } from '../core/canvas/viewportCulling';
 import { commitSlideElementsChange } from '../core/history/historyStore';
-import { assertNever, type Slide } from '../core/model';
+import { assertNever, type BoardElement, type Slide, type Stroke } from '../core/model';
 import { DEFAULT_SHAPE_FILL_OPACITY, useViewportStore } from '../core/store';
 import { RemoveBgModal } from '../features/bg-remove/RemoveBgModal';
 import { ImageCropModal } from '../features/images/ImageCropModal';
@@ -63,8 +64,117 @@ export function SlideBoard({
     return getVisibleElements(slide.elements, view);
   }, [containerHeight, containerWidth, isCanvas, offsetX, offsetY, scale, slide.elements]);
 
-  const selectedSet = new Set(actions.selection.selectedIds);
-  const selectedElements = slide.elements.filter((el) => selectedSet.has(el.id));
+  const selectedSet = useMemo(
+    () => new Set(actions.selection.selectedIds),
+    [actions.selection.selectedIds],
+  );
+  const selectedElements = useMemo(
+    () => (selectedSet.size === 0 ? [] : slide.elements.filter((el) => selectedSet.has(el.id))),
+    [selectedSet, slide.elements],
+  );
+
+  // On Big canvas boards, batch contiguous runs of strokes into single Konva Shapes
+  // using cached Path2D fills so 5,000 strokes draw in milliseconds instead of 5,000 nodes.
+  const committedNodes = useMemo(() => {
+    if (!isCanvas) {
+      return renderedElements.map((element) => {
+        switch (element.type) {
+          case 'image':
+            return <ImageNode key={element.id} element={element} />;
+          case 'stroke':
+            return (
+              <StrokeShape
+                key={element.id}
+                stroke={element}
+                backgroundColor={slide.background.color}
+              />
+            );
+          case 'shape':
+            return (
+              <ShapeNode
+                key={element.id}
+                element={element}
+                backgroundColor={slide.background.color}
+              />
+            );
+          case 'text':
+            return element.id === actions.editingTextId ? null : (
+              <TextNode
+                key={element.id}
+                element={element}
+                backgroundColor={resolveTextBackdropColor(
+                  element,
+                  slide.elements,
+                  slide.background.color,
+                )}
+              />
+            );
+          default:
+            return assertNever(element);
+        }
+      });
+    }
+
+    const nodes: React.ReactNode[] = [];
+    let strokeRun: Stroke[] = [];
+    let runIndex = 0;
+
+    const flushStrokeRun = () => {
+      if (strokeRun.length === 0) return;
+      nodes.push(
+        <StrokeBatchShape
+          key={`stroke-batch-${runIndex}`}
+          strokes={strokeRun}
+          backgroundColor={slide.background.color}
+        />,
+      );
+      runIndex += 1;
+      strokeRun = [];
+    };
+
+    for (let i = 0; i < renderedElements.length; i += 1) {
+      const element: BoardElement | undefined = renderedElements[i];
+      if (!element) continue;
+      if (element.type === 'stroke') {
+        strokeRun.push(element);
+        continue;
+      }
+      flushStrokeRun();
+      switch (element.type) {
+        case 'image':
+          nodes.push(<ImageNode key={element.id} element={element} />);
+          break;
+        case 'shape':
+          nodes.push(
+            <ShapeNode
+              key={element.id}
+              element={element}
+              backgroundColor={slide.background.color}
+            />,
+          );
+          break;
+        case 'text':
+          if (element.id !== actions.editingTextId) {
+            nodes.push(
+              <TextNode
+                key={element.id}
+                element={element}
+                backgroundColor={resolveTextBackdropColor(
+                  element,
+                  slide.elements,
+                  slide.background.color,
+                )}
+              />,
+            );
+          }
+          break;
+        default:
+          assertNever(element);
+      }
+    }
+    flushStrokeRun();
+    return nodes;
+  }, [actions.editingTextId, isCanvas, renderedElements, slide.background.color, slide.elements]);
   const selectionBounds = getSelectionBounds(selectedElements);
   const singleSelected = selectedElements.length === 1 ? selectedElements[0] : null;
   const selectedAngle =
@@ -125,42 +235,7 @@ export function SlideBoard({
             polygonDraftPoints={actions.polygonDraftPoints}
           />
         }
-        committedChildren={renderedElements.map((element) => {
-          switch (element.type) {
-            case 'image':
-              return <ImageNode key={element.id} element={element} />;
-            case 'stroke':
-              return (
-                <StrokeShape
-                  key={element.id}
-                  stroke={element}
-                  backgroundColor={slide.background.color}
-                />
-              );
-            case 'shape':
-              return (
-                <ShapeNode
-                  key={element.id}
-                  element={element}
-                  backgroundColor={slide.background.color}
-                />
-              );
-            case 'text':
-              return element.id === actions.editingTextId ? null : (
-                <TextNode
-                  key={element.id}
-                  element={element}
-                  backgroundColor={resolveTextBackdropColor(
-                    element,
-                    slide.elements,
-                    slide.background.color,
-                  )}
-                />
-              );
-            default:
-              return assertNever(element);
-          }
-        })}
+        committedChildren={committedNodes}
       />
 
       {selectionBounds && !croppingImage && !editingText ? (

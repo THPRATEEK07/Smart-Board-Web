@@ -22,6 +22,7 @@ import { ToolOptionsPopup, type ToolPopupKind } from './ToolOptionsPopup';
 
 export interface LandscapeToolStripProps {
   slideId: string;
+  isCanvas?: boolean;
   backgroundColor: string;
   elementCount: number;
   readOnly?: boolean;
@@ -39,6 +40,7 @@ export interface LandscapeToolStripProps {
  */
 export function LandscapeToolStrip({
   slideId,
+  isCanvas = false,
   backgroundColor,
   elementCount,
   readOnly = false,
@@ -165,15 +167,17 @@ export function LandscapeToolStrip({
           </button>
         ) : null}
 
-        <button
-          type="button"
-          aria-label="Add page"
-          disabled={readOnly}
-          onClick={handleAddPage}
-          className={stripBtn(false)}
-        >
-          <Plus className="h-5 w-5" aria-hidden="true" />
-        </button>
+        {!isCanvas ? (
+          <button
+            type="button"
+            aria-label="Add page"
+            disabled={readOnly}
+            onClick={handleAddPage}
+            className={stripBtn(false)}
+          >
+            <Plus className="h-5 w-5" aria-hidden="true" />
+          </button>
+        ) : null}
 
         <button
           type="button"

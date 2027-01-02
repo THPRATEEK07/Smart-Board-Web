@@ -169,10 +169,13 @@ export const slideSchema = z.object({
   elements: z.array(boardElementSchema),
 });
 
+export const boardTypeSchema = z.enum(['pages', 'canvas']);
+
 export const projectSchema = z.object({
   id: z.string().min(1),
   schemaVersion: z.number().int().positive(),
   name: z.string().min(1).max(200),
+  boardType: boardTypeSchema.optional(),
   slideIds: z.array(z.string().min(1)).min(1),
   updatedAt: z.number().finite().nonnegative(),
 });

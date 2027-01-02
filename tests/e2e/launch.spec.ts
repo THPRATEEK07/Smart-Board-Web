@@ -46,8 +46,9 @@ test('SKETORA launch: home page, SEO guides, My boards, Back button, Install dia
   await expect(page.getByRole('dialog', { name: 'Install SKETORA' })).toBeVisible();
   await page.getByRole('button', { name: 'Got it' }).click();
 
-  // 3. Create new board -> navigates to /board/ -> reload works -> Back returns to /
+  // 3. Create new board -> pick Page board -> navigates to /board/ -> reload works -> Back returns to /
   await page.getByRole('button', { name: 'Create new board' }).click();
+  await page.getByTestId('pick-board-pages').click();
   await expect(page).toHaveURL(/\/board\/?/);
   await expect(page.getByTestId('board-stage-container')).toBeVisible();
   await page.reload();

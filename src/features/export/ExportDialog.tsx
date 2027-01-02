@@ -1,8 +1,10 @@
 import { Download, FileImage, FileText } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { WorldRect } from '../../core/canvas/viewportCulling';
 import type { Slide } from '../../core/model';
 import { Button, Dialog } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
+import { exportBigCanvas } from './canvasAreaExport';
 import {
   exportSlideAsPng,
   exportSlidesAsPdf,
@@ -12,6 +14,8 @@ import {
 export interface ExportDialogProps {
   open: boolean;
   projectName: string;
+  isCanvas?: boolean;
+  selectionBounds?: WorldRect | null;
   slides: readonly Slide[];
   activeSlideId: string;
   onOpenChange: (open: boolean) => void;
@@ -21,6 +25,8 @@ export interface ExportDialogProps {
 export function ExportDialog({
   open,
   projectName,
+  isCanvas = false,
+  selectionBounds = null,
   slides,
   activeSlideId,
   onOpenChange,
@@ -28,6 +34,7 @@ export function ExportDialog({
 }: ExportDialogProps) {
   const [format, setFormat] = useState<'pdf' | 'png'>('pdf');
   const [quality, setQuality] = useState<'standard' | 'high'>('standard');
+  const [canvasScope, setCanvasScope] = useState<'all' | 'selection'>('all');
   const [selectedIds, setSelectedIds] = useState<string[]>(() => slides.map((s) => s.id));
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -43,6 +50,25 @@ export function ExportDialog({
   };
 
   const handleExport = async () => {
+    if (isCanvas) {
+      const current = slides[activeIdx];
+      if (!current) return;
+      setProgress({ currentPage: 1, totalPages: 1 });
+      const res = await exportBigCanvas(current, projectName, {
+        format,
+        quality,
+        areaBounds: canvasScope === 'selection' && selectionBounds ? selectionBounds : null,
+      });
+      setProgress(null);
+      if (res.ok) {
+        onMessage(`Saved canvas as ${format.toUpperCase()}.`, 'success');
+        onOpenChange(false);
+      } else {
+        onMessage(res.error, 'danger');
+      }
+      return;
+    }
+
     if (format === 'png') {
       const current = slides[activeIdx];
       if (!current) return;
@@ -189,7 +215,47 @@ export function ExportDialog({
             </div>
           </div>
 
-          {format === 'pdf' && slides.length > 1 ? (
+          {isCanvas ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-ink">Area</span>
+                <div className="flex gap-1.5" role="group" aria-label="Export area">
+                  <button
+                    type="button"
+                    aria-pressed={canvasScope === 'all'}
+                    data-testid="export-canvas-all"
+                    onClick={() => setCanvasScope('all')}
+                    className={cn(
+                      'min-h-10 cursor-pointer rounded-md border px-3 text-xs font-bold',
+                      canvasScope === 'all'
+                        ? 'border-accent bg-accent-soft text-accent'
+                        : 'border-border bg-surface text-ink',
+                    )}
+                  >
+                    All content
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selectionBounds}
+                    aria-pressed={canvasScope === 'selection'}
+                    data-testid="export-canvas-selection"
+                    onClick={() => setCanvasScope('selection')}
+                    className={cn(
+                      'min-h-10 cursor-pointer rounded-md border px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40',
+                      canvasScope === 'selection'
+                        ? 'border-accent bg-accent-soft text-accent'
+                        : 'border-border bg-surface text-ink',
+                    )}
+                  >
+                    Selected area
+                  </button>
+                </div>
+              </div>
+              <p className="m-0 text-xs text-ink-muted">
+                Very large canvases are automatically scaled down to stay within a safe size (4096 px max).
+              </p>
+            </div>
+          ) : format === 'pdf' && slides.length > 1 ? (
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-ink">Pages</span>

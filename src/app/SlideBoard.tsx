@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { BoardStage } from '../core/canvas/BoardStage';
 import { StrokeShape } from '../core/canvas/StrokeShape';
+import {
+  getVisibleElements,
+  getVisibleWorldRect,
+} from '../core/canvas/viewportCulling';
 import { commitSlideElementsChange } from '../core/history/historyStore';
 import { assertNever, type Slide } from '../core/model';
 import { DEFAULT_SHAPE_FILL_OPACITY, useViewportStore } from '../core/store';
@@ -23,6 +27,7 @@ import type { useBoardActions } from './useBoardActions';
 
 export interface SlideBoardProps {
   slide: Slide;
+  isCanvas?: boolean;
   compact: boolean;
   fitVersion: number;
   showZoomControls: boolean;
@@ -33,6 +38,7 @@ export interface SlideBoardProps {
 
 export function SlideBoard({
   slide,
+  isCanvas = false,
   compact,
   fitVersion,
   showZoomControls,
@@ -43,8 +49,19 @@ export function SlideBoard({
   const scale = useViewportStore((state) => state.scale);
   const offsetX = useViewportStore((state) => state.offsetX);
   const offsetY = useViewportStore((state) => state.offsetY);
+  const containerWidth = useViewportStore((state) => state.containerWidth);
+  const containerHeight = useViewportStore((state) => state.containerHeight);
   const [croppingImageId, setCroppingImageId] = useState<string | null>(null);
   const [bgRemoveImageId, setBgRemoveImageId] = useState<string | null>(null);
+
+  // Viewport culling: on Big canvas boards, only draw items currently on screen!
+  const renderedElements = useMemo(() => {
+    if (!isCanvas || containerWidth <= 0 || containerHeight <= 0) {
+      return slide.elements;
+    }
+    const view = getVisibleWorldRect(containerWidth, containerHeight, scale, offsetX, offsetY, 160);
+    return getVisibleElements(slide.elements, view);
+  }, [containerHeight, containerWidth, isCanvas, offsetX, offsetY, scale, slide.elements]);
 
   const selectedSet = new Set(actions.selection.selectedIds);
   const selectedElements = slide.elements.filter((el) => selectedSet.has(el.id));
@@ -86,6 +103,7 @@ export function SlideBoard({
     <>
       <BoardStage
         slide={slide}
+        isCanvas={isCanvas}
         compact={compact}
         fitVersion={fitVersion}
         showZoomControls={showZoomControls}
@@ -107,7 +125,7 @@ export function SlideBoard({
             polygonDraftPoints={actions.polygonDraftPoints}
           />
         }
-        committedChildren={slide.elements.map((element) => {
+        committedChildren={renderedElements.map((element) => {
           switch (element.type) {
             case 'image':
               return <ImageNode key={element.id} element={element} />;

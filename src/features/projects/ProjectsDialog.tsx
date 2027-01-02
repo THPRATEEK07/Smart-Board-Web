@@ -1,8 +1,10 @@
 import { Copy, FolderOpen, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type { BoardType } from '../../core/model';
 import { listAllProjectSummaries, type ProjectSummary } from '../../core/persistence/db';
 import { Button, Dialog } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
+import { BoardTypePickerDialog } from './BoardTypePickerDialog';
 
 export interface ProjectsDialogProps {
   open: boolean;
@@ -10,7 +12,7 @@ export interface ProjectsDialogProps {
   readOnly?: boolean;
   onOpenChange: (open: boolean) => void;
   onSelectProject: (projectId: string) => Promise<void>;
-  onCreateNew: () => Promise<void>;
+  onCreateNew: (boardType: BoardType) => Promise<void>;
   onDuplicateCurrent: () => Promise<void>;
   onDeleteProject: (projectId: string) => Promise<void>;
 }
@@ -41,6 +43,7 @@ export function ProjectsDialog({
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const refresh = async () => {
     setLoading(true);
@@ -79,10 +82,7 @@ export function ProjectsDialog({
           <Button
             variant="primary"
             disabled={readOnly}
-            onClick={async () => {
-              await onCreateNew();
-              onOpenChange(false);
-            }}
+            onClick={() => setPickerOpen(true)}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>New board</span>
@@ -188,6 +188,15 @@ export function ProjectsDialog({
           )}
         </div>
       </div>
+      <BoardTypePickerDialog
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={async (bt) => {
+          setPickerOpen(false);
+          await onCreateNew(bt);
+          onOpenChange(false);
+        }}
+      />
     </Dialog>
   );
 }

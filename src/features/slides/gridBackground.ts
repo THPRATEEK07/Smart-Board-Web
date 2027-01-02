@@ -124,3 +124,124 @@ export function drawBackgroundGridOnCanvas(
     ctx.stroke();
   }
 }
+
+/**
+ * Draws an endless repeating grid covering an arbitrary world-space rectangle
+ * `[minX, minY] → [minX + width, minY + height]` for Big canvas boards.
+ */
+export function drawEndlessGridOnCanvas(
+  ctx: CanvasRenderingContext2D | {
+    beginPath: () => void;
+    moveTo: (x: number, y: number) => void;
+    lineTo: (x: number, y: number) => void;
+    arc: (x: number, y: number, r: number, s: number, e: number) => void;
+    stroke: () => void;
+    fill: () => void;
+    strokeStyle: string | CanvasGradient | CanvasPattern;
+    fillStyle: string | CanvasGradient | CanvasPattern;
+    lineWidth: number;
+  },
+  minX: number,
+  minY: number,
+  width: number,
+  height: number,
+  backgroundColor: string,
+  pattern: BackgroundPattern = 'none',
+): void {
+  if (!pattern || pattern === 'none') return;
+  const maxX = minX + width;
+  const maxY = minY + height;
+  const colors = getGridColors(backgroundColor);
+
+  if (pattern === 'square' || pattern === 'graph') {
+    const step = pattern === 'graph' ? 24 : 60;
+    const majorEvery = pattern === 'graph' ? 5 : 0;
+    // Cap density if zoomed far out so we never draw tens of thousands of lines.
+    if (width / step > 260 || height / step > 260) {
+      if (!majorEvery) return;
+    } else {
+      const startX = Math.floor(minX / step) * step;
+      const startY = Math.floor(minY / step) * step;
+      ctx.lineWidth = pattern === 'graph' ? 1 : 1.5;
+      ctx.strokeStyle = colors.minor;
+      ctx.beginPath();
+      for (let x = startX; x <= maxX; x += step) {
+        if (majorEvery && Math.round(x / step) % majorEvery === 0) continue;
+        ctx.moveTo(x, minY);
+        ctx.lineTo(x, maxY);
+      }
+      for (let y = startY; y <= maxY; y += step) {
+        if (majorEvery && Math.round(y / step) % majorEvery === 0) continue;
+        ctx.moveTo(minX, y);
+        ctx.lineTo(maxX, y);
+      }
+      ctx.stroke();
+    }
+
+    if (majorEvery) {
+      const mStep = step * majorEvery;
+      const startX = Math.floor(minX / mStep) * mStep;
+      const startY = Math.floor(minY / mStep) * mStep;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = colors.major;
+      ctx.beginPath();
+      for (let x = startX; x <= maxX; x += mStep) {
+        ctx.moveTo(x, minY);
+        ctx.lineTo(x, maxY);
+      }
+      for (let y = startY; y <= maxY; y += mStep) {
+        ctx.moveTo(minX, y);
+        ctx.lineTo(maxX, y);
+      }
+      ctx.stroke();
+    }
+    return;
+  }
+
+  if (pattern === 'dot') {
+    const step = 60;
+    if (width / step > 100 || height / step > 100) return;
+    const startX = Math.floor(minX / step) * step;
+    const startY = Math.floor(minY / step) * step;
+    ctx.fillStyle = colors.major;
+    ctx.beginPath();
+    for (let x = startX; x <= maxX; x += step) {
+      for (let y = startY; y <= maxY; y += step) {
+        ctx.moveTo(x + 3.5, y);
+        ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+    return;
+  }
+
+  if (pattern === 'isometric') {
+    const step = 64;
+    const dx = step * Math.cos(Math.PI / 6);
+    if (width / dx > 160 || height / step > 160) return;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = colors.minor;
+    ctx.beginPath();
+    const startX = Math.floor(minX / dx) * dx;
+    for (let x = startX; x <= maxX; x += dx) {
+      ctx.moveTo(x, minY);
+      ctx.lineTo(x, maxY);
+    }
+    const slope = Math.tan(Math.PI / 6);
+    const firstK = Math.floor((minY - maxX * slope) / step) - 1;
+    const lastK = Math.ceil((maxY - minX * slope) / step) + 1;
+    for (let k = firstK; k <= lastK; k += 1) {
+      const y0 = k * step;
+      ctx.moveTo(minX, y0 + minX * slope);
+      ctx.lineTo(maxX, y0 + maxX * slope);
+    }
+    const firstK2 = Math.floor((minY + minX * slope) / step) - 1;
+    const lastK2 = Math.ceil((maxY + maxX * slope) / step) + 1;
+    for (let k = firstK2; k <= lastK2; k += 1) {
+      const y0 = k * step;
+      ctx.moveTo(minX, y0 - minX * slope);
+      ctx.lineTo(maxX, y0 - maxX * slope);
+    }
+    ctx.stroke();
+  }
+}

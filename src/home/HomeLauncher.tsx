@@ -10,7 +10,8 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { createDefaultProject } from '../core/model';
+import { createDefaultProject, type BoardType } from '../core/model';
+import { BoardTypePickerDialog } from '../features/projects/BoardTypePickerDialog';
 import { dataUrlToBlob, saveImageAsset } from '../core/persistence/assets';
 import { cloneAsNewProjectCopy, readBackupFile } from '../core/persistence/backup';
 import {
@@ -71,6 +72,7 @@ export function HomeLauncher() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -96,10 +98,14 @@ export function HomeLauncher() {
     };
   }, []);
 
-  const handleCreateNew = async () => {
+  const handleCreateNew = async (boardType: BoardType) => {
+    setPickerOpen(false);
     setBusy(true);
     try {
-      const doc = createDefaultProject('Untitled lesson');
+      const doc = createDefaultProject(
+        boardType === 'canvas' ? 'Untitled canvas' : 'Untitled lesson',
+        boardType,
+      );
       await saveFullDocument(doc);
       openBoardWithId(doc.project.id);
     } finally {
@@ -206,7 +212,7 @@ export function HomeLauncher() {
         <Button
           variant="primary"
           disabled={busy}
-          onClick={() => void handleCreateNew()}
+          onClick={() => setPickerOpen(true)}
           className="min-h-14 px-6 text-lg"
         >
           <Plus className="h-5 w-5" aria-hidden="true" />
@@ -419,6 +425,12 @@ export function HomeLauncher() {
           </ul>
         )}
       </section>
+
+      <BoardTypePickerDialog
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={(bt) => void handleCreateNew(bt)}
+      />
     </div>
   );
 }

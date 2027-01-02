@@ -10,12 +10,16 @@ import {
 import { Layer, Rect, Shape, Stage } from 'react-konva';
 import type { Slide } from '../model';
 import { useToolStore, useViewportStore } from '../store';
-import { drawBackgroundGridOnCanvas } from '../../features/slides/gridBackground';
+import {
+  drawBackgroundGridOnCanvas,
+  drawEndlessGridOnCanvas,
+} from '../../features/slides/gridBackground';
 import { clampScale, type Point2D } from './coordinates';
 import { ZoomControls } from './ZoomControls';
 
 export interface BoardStageProps {
   slide: Slide;
+  isCanvas?: boolean;
   compact?: boolean;
   fitVersion?: number;
   onResetPanels?: () => void;
@@ -64,6 +68,7 @@ function getTwoPointerInfo(pointers: Map<number, Point2D>): PinchState | null {
 
 export function BoardStage({
   slide,
+  isCanvas = false,
   compact = false,
   fitVersion = 0,
   onResetPanels,
@@ -116,7 +121,7 @@ export function BoardStage({
         (Math.abs(width - prev.width) / Math.max(1, prev.width) > 0.25 ||
           Math.abs(height - prev.height) / Math.max(1, prev.height) > 0.25);
 
-      if (!hasFittedRef.current || rotated || drasticResize) {
+      if (!hasFittedRef.current || (!isCanvas && (rotated || drasticResize))) {
         hasFittedRef.current = true;
         fitToContainer(width, height, slide.width, slide.height);
       }
@@ -134,7 +139,7 @@ export function BoardStage({
     observer.observe(el);
 
     return () => observer.disconnect();
-  }, [fitToContainer, slide.width, slide.height]);
+  }, [fitToContainer, isCanvas, slide.width, slide.height]);
 
   useEffect(() => {
     if (fitVersion > 0 && size.width > 0 && size.height > 0) {
@@ -343,39 +348,74 @@ export function BoardStage({
           >
             {/* Layer 1: Background (never listens to pointer events) */}
             <Layer listening={false}>
-              <Rect
-                x={0}
-                y={0}
-                width={slide.width}
-                height={slide.height}
-                fill={slide.background.color}
-                shadowColor="rgba(27, 32, 40, 0.16)"
-                shadowBlur={24}
-                shadowOffsetY={8}
-              />
-              {slide.background.pattern && slide.background.pattern !== 'none' ? (
-                <Shape
-                  listening={false}
-                  sceneFunc={(ctx) => {
-                    drawBackgroundGridOnCanvas(
-                      ctx._context,
-                      slide.width,
-                      slide.height,
-                      slide.background.color,
-                      slide.background.pattern,
-                    );
-                  }}
-                />
-              ) : null}
+              {isCanvas ? (
+                <>
+                  <Rect
+                    x={-offsetX / Math.max(0.05, scale) - 40}
+                    y={-offsetY / Math.max(0.05, scale) - 40}
+                    width={size.width / Math.max(0.05, scale) + 80}
+                    height={size.height / Math.max(0.05, scale) + 80}
+                    fill={slide.background.color}
+                  />
+                  {slide.background.pattern && slide.background.pattern !== 'none' ? (
+                    <Shape
+                      listening={false}
+                      sceneFunc={(ctx) => {
+                        const s = Math.max(0.05, scale);
+                        drawEndlessGridOnCanvas(
+                          ctx._context,
+                          -offsetX / s,
+                          -offsetY / s,
+                          size.width / s,
+                          size.height / s,
+                          slide.background.color,
+                          slide.background.pattern,
+                        );
+                      }}
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <Rect
+                    x={0}
+                    y={0}
+                    width={slide.width}
+                    height={slide.height}
+                    fill={slide.background.color}
+                    shadowColor="rgba(27, 32, 40, 0.16)"
+                    shadowBlur={24}
+                    shadowOffsetY={8}
+                  />
+                  {slide.background.pattern && slide.background.pattern !== 'none' ? (
+                    <Shape
+                      listening={false}
+                      sceneFunc={(ctx) => {
+                        drawBackgroundGridOnCanvas(
+                          ctx._context,
+                          slide.width,
+                          slide.height,
+                          slide.background.color,
+                          slide.background.pattern,
+                        );
+                      }}
+                    />
+                  ) : null}
+                </>
+              )}
             </Layer>
 
-            {/* Layer 2: Committed content */}
+            {/* Layer 2: Committed content (unclipped on Big canvas!) */}
             <Layer
               listening={false}
-              clipX={0}
-              clipY={0}
-              clipWidth={slide.width}
-              clipHeight={slide.height}
+              {...(isCanvas
+                ? {}
+                : {
+                    clipX: 0,
+                    clipY: 0,
+                    clipWidth: slide.width,
+                    clipHeight: slide.height,
+                  })}
             >
               {committedChildren}
             </Layer>
@@ -387,10 +427,14 @@ export function BoardStage({
             <Layer
               ref={liveLayerRef}
               listening={false}
-              clipX={0}
-              clipY={0}
-              clipWidth={slide.width}
-              clipHeight={slide.height}
+              {...(isCanvas
+                ? {}
+                : {
+                    clipX: 0,
+                    clipY: 0,
+                    clipWidth: slide.width,
+                    clipHeight: slide.height,
+                  })}
             />
           </Stage>
         ) : null}

@@ -178,10 +178,14 @@ export interface Slide {
   elements: BoardElement[];
 }
 
+export type BoardType = 'pages' | 'canvas';
+
 export interface Project {
   id: string;
   schemaVersion: number;
   name: string;
+  /** Defaults to `'pages'` so all existing saved boards and backups open unchanged. */
+  boardType?: BoardType;
   slideIds: string[];
   updatedAt: number;
 }
@@ -209,13 +213,17 @@ export function createBlankSlide(overrides?: Partial<Omit<Slide, 'id'>>): Slide 
   };
 }
 
-export function createDefaultProject(name = 'Untitled lesson'): ProjectDocument {
+export function createDefaultProject(
+  name = 'Untitled lesson',
+  boardType: BoardType = 'pages',
+): ProjectDocument {
   const firstSlide = createBlankSlide();
   return {
     project: {
       id: createId(),
       schemaVersion: SCHEMA_VERSION,
       name,
+      boardType,
       slideIds: [firstSlide.id],
       updatedAt: Date.now(),
     },

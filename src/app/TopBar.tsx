@@ -19,6 +19,7 @@ import { ProjectTitleInput } from './ProjectTitleInput';
 export interface TopBarProps {
   isPhone: boolean;
   isLandscapePhone?: boolean;
+  isCanvas?: boolean;
   currentIndex?: number;
   totalPages?: number;
   onPrevPage?: () => void;
@@ -40,6 +41,7 @@ export interface TopBarProps {
 export function TopBar({
   isPhone,
   isLandscapePhone = false,
+  isCanvas = false,
   currentIndex = 0,
   totalPages = 1,
   onPrevPage,
@@ -78,39 +80,43 @@ export function TopBar({
           <UndoRedoButtons slideId={activeSlideId} compact readOnly={readOnly} />
         </div>
 
-        <div
-          role="group"
-          aria-label="Page navigation"
-          className="flex items-center gap-0.5"
-        >
-          <button
-            type="button"
-            aria-label="Previous page"
-            disabled={currentIndex <= 0}
-            onClick={onPrevPage}
-            className={iconBtn}
+        {!isCanvas ? (
+          <div
+            role="group"
+            aria-label="Page navigation"
+            className="flex items-center gap-0.5"
           >
-            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Pages"
-            onClick={onOpenPages}
-            data-testid="page-count"
-            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md px-2 text-xs font-bold text-ink hover:bg-surface-hover"
-          >
-            {currentIndex + 1}/{totalPages}
-          </button>
-          <button
-            type="button"
-            aria-label="Next page"
-            disabled={currentIndex >= totalPages - 1}
-            onClick={onNextPage}
-            className={iconBtn}
-          >
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={currentIndex <= 0}
+              onClick={onPrevPage}
+              className={iconBtn}
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Pages"
+              onClick={onOpenPages}
+              data-testid="page-count"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md px-2 text-xs font-bold text-ink hover:bg-surface-hover"
+            >
+              {currentIndex + 1}/{totalPages}
+            </button>
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={currentIndex >= totalPages - 1}
+              onClick={onNextPage}
+              className={iconBtn}
+            >
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <span className="text-xs font-bold text-ink-muted">Big canvas</span>
+        )}
 
         <div className="flex shrink-0 items-center gap-1">
           <SaveStatusIndicator
@@ -149,14 +155,28 @@ export function TopBar({
       <div className="flex min-w-0 items-center gap-2">
         {isPhone ? (
           <>
-            <Button
-              variant="ghost"
-              aria-label="Pages"
-              onClick={onOpenPages}
-              className="px-3"
-            >
-              <span>Pages</span>
-            </Button>
+            {!isCanvas ? (
+              <Button
+                variant="ghost"
+                aria-label="Pages"
+                onClick={onOpenPages}
+                className="px-3"
+              >
+                <span>Pages</span>
+              </Button>
+            ) : (
+              <a
+                href={import.meta.env.BASE_URL}
+                aria-label="SKETORA home"
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-bold text-ink no-underline"
+              >
+                <img
+                  src={`${import.meta.env.BASE_URL}favicon-32.png`}
+                  alt="SKETORA"
+                  className="h-7 w-7 rounded-sm"
+                />
+              </a>
+            )}
             <UndoRedoButtons slideId={activeSlideId} compact readOnly={readOnly} />
           </>
         ) : (

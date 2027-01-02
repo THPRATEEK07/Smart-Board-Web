@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { screenToSlide } from '../core/canvas/coordinates';
+import { computeAllElementsBounds } from '../core/canvas/viewportCulling';
+import { getSelectionBounds } from '../features/selection/selectionGeometry';
 import { commitSlideElementsChange, redoCurrentSlide, undoCurrentSlide } from '../core/history/historyStore';
 import type { BoardImageElement, TextElement } from '../core/model';
 import { saveImageAsset } from '../core/persistence/assets';
@@ -46,6 +48,8 @@ export function App() {
   const activeSlideId = useDocumentStore((state) => state.activeSlideId);
   const projectId = useDocumentStore((state) => state.project.id);
   const projectName = useDocumentStore((state) => state.project.name);
+  const boardType = useDocumentStore((state) => state.project.boardType ?? 'pages');
+  const isCanvas = boardType === 'canvas';
   const slideIds = useDocumentStore((state) => state.project.slideIds);
   const slidesById = useDocumentStore((state) => state.slidesById);
   const activeSlide = slidesById[activeSlideId];
@@ -338,6 +342,44 @@ export function App() {
     },
   });
 
+  const handleGoToWork = useCallback(() => {
+    if (!activeSlide) return;
+    const vp = useViewportStore.getState();
+    const bounds = computeAllElementsBounds(activeSlide.elements);
+    const targetX = bounds ? bounds.x + bounds.width / 2 : activeSlide.width / 2;
+    const targetY = bounds ? bounds.y + bounds.height / 2 : activeSlide.height / 2;
+    const s = vp.scale;
+    vp.setViewport({
+      scale: s,
+      offsetX: vp.containerWidth / 2 - targetX * s,
+      offsetY: vp.containerHeight / 2 - targetY * s,
+    });
+  }, [activeSlide]);
+
+  const handleZoomToFitAll = useCallback(() => {
+    if (!activeSlide) return;
+    const vp = useViewportStore.getState();
+    const bounds = computeAllElementsBounds(activeSlide.elements);
+    if (!bounds) {
+      vp.fitToContainer(vp.containerWidth, vp.containerHeight, activeSlide.width, activeSlide.height);
+      return;
+    }
+    const pad = 80;
+    const bw = Math.max(100, bounds.width + pad * 2);
+    const bh = Math.max(100, bounds.height + pad * 2);
+    const nextScale = Math.max(
+      0.1,
+      Math.min(4, Math.min(vp.containerWidth / bw, vp.containerHeight / bh)),
+    );
+    const cx = bounds.x + bounds.width / 2;
+    const cy = bounds.y + bounds.height / 2;
+    vp.setViewport({
+      scale: nextScale,
+      offsetX: vp.containerWidth / 2 - cx * nextScale,
+      offsetY: vp.containerHeight / 2 - cy * nextScale,
+    });
+  }, [activeSlide]);
+
   const handleExitPresentation = useCallback(() => {
     void presentation.exit();
     setFitVersion((v) => v + 1);
@@ -384,6 +426,7 @@ export function App() {
         <TopBar
           isPhone={isPhone}
           isLandscapePhone={isLandscapePhone}
+          isCanvas={isCanvas}
           currentIndex={actions.currentIndex}
           totalPages={actions.totalPages}
           onPrevPage={() => actions.navigateByDelta(-1)}
@@ -416,6 +459,7 @@ export function App() {
         {isLandscapePhone && !presentation.isPresenting ? (
           <LandscapeToolStrip
             slideId={activeSlideId}
+            isCanvas={isCanvas}
             backgroundColor={activeSlide.background.color}
             elementCount={activeSlide.elements.length}
             readOnly={readOnly}
@@ -435,6 +479,7 @@ export function App() {
         >
           <SlideBoard
             slide={activeSlide}
+            isCanvas={isCanvas}
             compact={isPhone}
             fitVersion={fitVersion}
             showZoomControls={!presentation.isPresenting && !isLandscapePhone}
@@ -459,6 +504,9 @@ export function App() {
       {!isLandscapePhone || presentation.isPresenting ? (
         <FloatingControlBar
           slideId={activeSlideId}
+          isCanvas={isCanvas}
+          onGoToWork={isCanvas ? handleGoToWork : undefined}
+          onZoomToFit={isCanvas ? handleZoomToFitAll : undefined}
           backgroundColor={activeSlide.background.color}
           elementCount={activeSlide.elements.length}
           currentIndex={actions.currentIndex}
@@ -562,8 +610,8 @@ export function App() {
           const ok = await autosave.switchToProject(id);
           if (ok) setFitVersion((v) => v + 1);
         }}
-        onCreateNew={async () => {
-          await autosave.createNewProject();
+        onCreateNew={async (nextBoardType) => {
+          await autosave.createNewProject(nextBoardType);
           setFitVersion((v) => v + 1);
         }}
         onDuplicateCurrent={autosave.duplicateCurrentProject}
@@ -573,6 +621,16 @@ export function App() {
       <ExportDialog
         open={exportOpen}
         projectName={projectName}
+        isCanvas={isCanvas}
+        selectionBounds={
+          isCanvas && activeSlide
+            ? getSelectionBounds(
+                activeSlide.elements.filter((el) =>
+                  actions.selection.selectedIds.includes(el.id),
+                ),
+              )
+            : null
+        }
         slides={slideIds.map((id) => slidesById[id]).filter((s) => s !== undefined)}
         activeSlideId={activeSlideId}
         onOpenChange={setExportOpen}

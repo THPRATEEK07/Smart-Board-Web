@@ -42,6 +42,7 @@ test('Phase 4: insert/duplicate/reorder pages, grid backgrounds, and project lis
   await page.getByRole('button', { name: 'Duplicate current' }).click();
   await expect(page.getByText('(copy)')).toBeVisible();
   await page.getByRole('button', { name: 'New board' }).click();
+  await page.getByTestId('pick-board-pages').click();
   await expect(page.getByText('1/1')).toBeVisible();
 
   await page.getByRole('button', { name: 'Boards' }).click();

@@ -9,6 +9,8 @@ import {
   Minimize2,
   MoreHorizontal,
   MousePointer2,
+  LocateFixed,
+  Maximize2,
   Pen,
   Plus,
   Redo2,
@@ -39,6 +41,9 @@ export type BarDockPosition = 'center' | 'left' | 'right';
 
 export interface FloatingControlBarProps {
   slideId: string;
+  isCanvas?: boolean;
+  onGoToWork?: () => void;
+  onZoomToFit?: () => void;
   backgroundColor: string;
   elementCount: number;
   currentIndex: number;
@@ -60,6 +65,9 @@ export interface FloatingControlBarProps {
 
 export function FloatingControlBar({
   slideId,
+  isCanvas = false,
+  onGoToWork,
+  onZoomToFit,
   backgroundColor,
   elementCount,
   currentIndex,
@@ -241,18 +249,50 @@ export function FloatingControlBar({
 
   return (
     <>
-      {/* Bottom-left pager capsule */}
+      {/* Bottom-left pager capsule (Page board) OR Go to my work / Zoom to fit (Big canvas) */}
       <div
         className="fixed bottom-3 left-3 mb-[env(safe-area-inset-bottom)]"
         style={{ zIndex: 'var(--sb-z-toolbar)' }}
       >
-        <PagerCapsule
-          currentIndex={currentIndex}
-          totalPages={totalPages}
-          onOpenPages={onOpenPages}
-          onPrev={onPrevPage}
-          onNext={onNextPage}
-        />
+        {isCanvas ? (
+          <div
+            role="group"
+            aria-label="Canvas navigation"
+            data-testid="canvas-nav-capsule"
+            className="flex items-center gap-1 rounded-lg border border-border bg-surface p-1 shadow-md"
+          >
+            {onGoToWork ? (
+              <button
+                type="button"
+                data-testid="go-to-work-btn"
+                onClick={onGoToWork}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-bold text-ink hover:bg-surface-hover"
+              >
+                <LocateFixed className="h-4 w-4 text-accent" aria-hidden="true" />
+                <span>Go to my work</span>
+              </button>
+            ) : null}
+            {onZoomToFit ? (
+              <button
+                type="button"
+                data-testid="zoom-to-fit-btn"
+                onClick={onZoomToFit}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-bold text-ink hover:bg-surface-hover"
+              >
+                <Maximize2 className="h-4 w-4 text-accent" aria-hidden="true" />
+                <span>Zoom to fit</span>
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <PagerCapsule
+            currentIndex={currentIndex}
+            totalPages={totalPages}
+            onOpenPages={onOpenPages}
+            onPrev={onPrevPage}
+            onNext={onNextPage}
+          />
+        )}
       </div>
 
       {/* Floating dockable control bar */}
@@ -375,12 +415,14 @@ export function FloatingControlBar({
                 onClick={toggleImage}
               />
             ) : null}
-            <ToolButton
-              icon={<Plus className="h-5 w-5" />}
-              label="Add page"
-              disabled={readOnly}
-              onClick={handleAddPage}
-            />
+            {!isCanvas ? (
+              <ToolButton
+                icon={<Plus className="h-5 w-5" />}
+                label="Add page"
+                disabled={readOnly}
+                onClick={handleAddPage}
+              />
+            ) : null}
             <ToolButton
               icon={<Undo2 className="h-5 w-5" />}
               label="Undo"

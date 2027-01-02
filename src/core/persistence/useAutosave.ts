@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHistoryStore } from '../history/historyStore';
-import { createDefaultProject, type ProjectDocument } from '../model';
+import { createDefaultProject, type BoardType, type ProjectDocument } from '../model';
 import { cloneAsNewProjectCopy } from './backup';
 import { useDocumentStore, useToolStore } from '../store';
 import {
@@ -305,10 +305,10 @@ export function useAutosave() {
     [flushNow],
   );
 
-  const createNewProject = useCallback(async (): Promise<void> => {
+  const createNewProject = useCallback(async (boardType: BoardType = 'pages'): Promise<void> => {
     if (isReadOnlyRef.current) return;
     await flushNow();
-    const doc = createDefaultProject('Untitled lesson');
+    const doc = createDefaultProject('Untitled lesson', boardType);
     useHistoryStore.getState().resetAllHistory();
     useDocumentStore.getState().loadDocument(doc);
     await saveFullDocument(doc);

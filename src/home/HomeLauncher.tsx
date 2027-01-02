@@ -102,10 +102,13 @@ export function HomeLauncher() {
     setPickerOpen(false);
     setBusy(true);
     try {
-      const doc = createDefaultProject(
-        boardType === 'canvas' ? 'Untitled canvas' : 'Untitled lesson',
-        boardType,
-      );
+      const title =
+        boardType === 'wireframe'
+          ? 'Untitled wireframe'
+          : boardType === 'canvas'
+            ? 'Untitled canvas'
+            : 'Untitled lesson';
+      const doc = createDefaultProject(title, boardType);
       await saveFullDocument(doc);
       openBoardWithId(doc.project.id);
     } finally {

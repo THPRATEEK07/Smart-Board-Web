@@ -26,6 +26,16 @@ export {
   type TextFontId,
 } from './types';
 export {
+  createEmptyWireframeScene,
+  type WireframeAnchor,
+  type WireframeConnector,
+  type WireframeConnectorStyle,
+  type WireframeDevicePreset,
+  type WireframeNode,
+  type WireframeNodeKind,
+  type WireframeScene,
+} from './wireframeTypes';
+export {
   backgroundPatternSchema,
   backgroundSchema,
   backupAssetSchema,
@@ -44,5 +54,10 @@ export {
   strokeSchema,
   textElementSchema,
   textFontIdSchema,
+  wireframeAnchorSchema,
+  wireframeConnectorSchema,
+  wireframeNodeKindSchema,
+  wireframeNodeSchema,
+  wireframeSceneSchema,
   type ParseResult,
 } from './schema';

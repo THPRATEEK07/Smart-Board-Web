@@ -308,7 +308,13 @@ export function useAutosave() {
   const createNewProject = useCallback(async (boardType: BoardType = 'pages'): Promise<void> => {
     if (isReadOnlyRef.current) return;
     await flushNow();
-    const doc = createDefaultProject('Untitled lesson', boardType);
+    const title =
+      boardType === 'wireframe'
+        ? 'Untitled wireframe'
+        : boardType === 'canvas'
+          ? 'Untitled canvas'
+          : 'Untitled lesson';
+    const doc = createDefaultProject(title, boardType);
     useHistoryStore.getState().resetAllHistory();
     useDocumentStore.getState().loadDocument(doc);
     await saveFullDocument(doc);

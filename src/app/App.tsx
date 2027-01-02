@@ -32,6 +32,7 @@ import { cn } from '../shared/utils/cn';
 import { createId } from '../shared/utils/id';
 
 const LazyMathsDialog = lazy(() => import('../features/math/MathsDialog'));
+const LazyWireframeWorkspace = lazy(() => import('../features/wireframe/WireframeWorkspace'));
 import { AppNotifications } from './AppNotifications';
 import { SlideBoard } from './SlideBoard';
 import { StatusBanner } from './StatusBanner';
@@ -433,24 +434,60 @@ export function App() {
     onNext: () => actions.navigateByDelta(1),
   });
 
-  useKeyboardShortcuts({
-    onSelectTool: (tool) => {
-      if (readOnly && tool !== 'hand') return;
-      setActiveTool(tool);
-    },
-    onUndo: readOnly ? undefined : () => undoCurrentSlide(activeSlideId),
-    onRedo: readOnly ? undefined : () => redoCurrentSlide(activeSlideId),
-    onDuplicate: readOnly ? undefined : actions.selection.duplicateSelected,
-    onDeleteSelection: readOnly ? undefined : actions.selection.deleteSelected,
-    onGroup: readOnly ? undefined : actions.selection.groupSelected,
-    onUngroup: readOnly ? undefined : actions.selection.ungroupSelected,
-  });
+  const isWireframe = boardType === 'wireframe';
+
+  useKeyboardShortcuts(
+    isWireframe
+      ? {}
+      : {
+          onSelectTool: (tool) => {
+            if (readOnly && tool !== 'hand') return;
+            setActiveTool(tool);
+          },
+          onUndo: readOnly ? undefined : () => undoCurrentSlide(activeSlideId),
+          onRedo: readOnly ? undefined : () => redoCurrentSlide(activeSlideId),
+          onDuplicate: readOnly ? undefined : actions.selection.duplicateSelected,
+          onDeleteSelection: readOnly ? undefined : actions.selection.deleteSelected,
+          onGroup: readOnly ? undefined : actions.selection.groupSelected,
+          onUngroup: readOnly ? undefined : actions.selection.ungroupSelected,
+        },
+  );
 
   if (!activeSlide) {
     return (
       <main className="flex h-dvh items-center justify-center bg-canvas-surround p-6 text-ink">
         <p className="text-lg">No page is open.</p>
       </main>
+    );
+  }
+
+  if (isWireframe) {
+    return (
+      <Suspense
+        fallback={
+          <main className="flex h-dvh items-center justify-center bg-surface text-ink">
+            <p className="text-base font-bold">Opening Wireframe…</p>
+          </main>
+        }
+      >
+        <LazyWireframeWorkspace
+          projectId={projectId}
+          slideId={activeSlideId}
+          saveStatus={autosave.status}
+          readOnly={readOnly}
+          onDownloadBackup={() => void autosave.downloadBackup()}
+          onSelectProject={async (id) => {
+            const ok = await autosave.switchToProject(id);
+            if (ok) setFitVersion((v) => v + 1);
+          }}
+          onCreateNew={async (nextBoardType) => {
+            await autosave.createNewProject(nextBoardType);
+            setFitVersion((v) => v + 1);
+          }}
+          onDuplicateCurrent={autosave.duplicateCurrentProject}
+          onDeleteProject={autosave.deleteProjectById}
+        />
+      </Suspense>
     );
   }
 

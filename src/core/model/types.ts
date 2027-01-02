@@ -1,5 +1,6 @@
 import { DEFAULT_BACKGROUND_COLOR } from '../../shared/tokens/palette';
 import { createId } from '../../shared/utils/id';
+import type { WireframeScene } from './wireframeTypes';
 
 export const SCHEMA_VERSION = 2;
 export const DEFAULT_SLIDE_WIDTH = 1920;
@@ -176,9 +177,11 @@ export interface Slide {
   height: number;
   background: Background;
   elements: BoardElement[];
+  /** Optional scene used exclusively when `project.boardType === 'wireframe'`. */
+  wireframe?: WireframeScene;
 }
 
-export type BoardType = 'pages' | 'canvas';
+export type BoardType = 'pages' | 'canvas' | 'wireframe';
 
 export interface Project {
   id: string;

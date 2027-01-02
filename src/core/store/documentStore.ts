@@ -7,6 +7,7 @@ import {
   type Project,
   type ProjectDocument,
   type Slide,
+  type WireframeScene,
 } from '../model';
 import { createId } from '../../shared/utils/id';
 
@@ -37,6 +38,7 @@ export interface DocumentState {
   setSlideBackground: (slideId: string, color: string) => void;
   setSlidePattern: (slideId: string, pattern: BackgroundPattern) => void;
   replaceSlideElements: (slideId: string, elements: BoardElement[]) => void;
+  setSlideWireframe: (slideId: string, wireframe: WireframeScene) => void;
   addElement: (slideId: string, element: BoardElement) => void;
   removeElement: (slideId: string, elementId: string) => void;
   markSaved: (savedSlideIds: readonly string[], savedProject: boolean) => void;
@@ -330,6 +332,22 @@ export const useDocumentStore = create<DocumentState>((set, get) => ({
         slidesById: {
           ...state.slidesById,
           [slideId]: { ...slide, elements },
+        },
+        dirtySlideIds: addUnique(state.dirtySlideIds, slideId),
+        projectDirty: true,
+      };
+    });
+  },
+
+  setSlideWireframe: (slideId, wireframe) => {
+    set((state) => {
+      const slide = state.slidesById[slideId];
+      if (!slide) return state;
+      return {
+        project: { ...state.project, updatedAt: Date.now() },
+        slidesById: {
+          ...state.slidesById,
+          [slideId]: { ...slide, wireframe },
         },
         dirtySlideIds: addUnique(state.dirtySlideIds, slideId),
         projectDirty: true,

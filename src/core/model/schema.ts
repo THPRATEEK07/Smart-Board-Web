@@ -161,15 +161,106 @@ export const backgroundSchema = z.object({
   pattern: backgroundPatternSchema.optional(),
 });
 
+export const wireframeAnchorSchema = z.enum(['top', 'right', 'bottom', 'left']);
+
+export const wireframeNodeKindSchema = z.enum([
+  'frame',
+  'button-primary',
+  'button-secondary',
+  'input',
+  'search-bar',
+  'textarea',
+  'dropdown',
+  'checkbox',
+  'toggle',
+  'radio',
+  'navbar',
+  'bottom-nav',
+  'sidebar',
+  'tabs',
+  'card',
+  'popup',
+  'table',
+  'list',
+  'icon',
+  'image-placeholder',
+  'heading',
+  'text-block',
+  'badge',
+  'bar-chart',
+  'line-chart',
+  'pie-chart',
+  'flow-process',
+  'flow-decision',
+  'flow-terminal',
+  'flow-database',
+  'flow-io',
+  'sticky',
+]);
+
+const safeColorString = z.string().min(1).max(40);
+
+export const wireframeNodeSchema = z.object({
+  id: z.string().min(1),
+  kind: wireframeNodeKindSchema,
+  name: z.string().max(120),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  width: z.number().finite().positive().max(20000),
+  height: z.number().finite().positive().max(20000),
+  parentId: z.string().min(1).optional(),
+  groupId: z.string().min(1).optional(),
+  locked: z.boolean().optional(),
+  hidden: z.boolean().optional(),
+  text: z.string().max(5000),
+  secondaryText: z.string().max(10000).optional(),
+  checked: z.boolean().optional(),
+  iconName: z.string().max(60).optional(),
+  devicePreset: z.enum(['phone', 'tablet', 'laptop', 'custom']).optional(),
+  fillColor: safeColorString,
+  textColor: safeColorString,
+  borderColor: safeColorString,
+  borderWidth: z.number().finite().min(0).max(24),
+  borderStyle: z.enum(['solid', 'dashed']),
+  borderRadius: z.number().finite().min(0).max(200),
+  fontFamily: textFontIdSchema,
+  fontSize: z.number().finite().min(6).max(200),
+  fontWeight: z.enum(['normal', 'bold']),
+  textAlign: z.enum(['left', 'center', 'right']),
+  padding: z.number().finite().min(0).max(160),
+  gap: z.number().finite().min(0).max(160),
+});
+
+export const wireframeConnectorSchema = z.object({
+  id: z.string().min(1),
+  fromId: z.string().min(1),
+  fromAnchor: wireframeAnchorSchema,
+  toId: z.string().min(1),
+  toAnchor: wireframeAnchorSchema,
+  color: safeColorString,
+  strokeWidth: z.number().finite().min(1).max(16),
+  style: z.enum(['orthogonal', 'curved', 'straight']),
+  arrowEnd: z.boolean(),
+  label: z.string().max(200).optional(),
+});
+
+export const wireframeSceneSchema = z.object({
+  nodes: z.array(wireframeNodeSchema),
+  connectors: z.array(wireframeConnectorSchema),
+  snapToGrid: z.boolean(),
+  gridSize: z.number().finite().min(2).max(64),
+});
+
 export const slideSchema = z.object({
   id: z.string().min(1),
   width: z.number().finite().positive(),
   height: z.number().finite().positive(),
   background: backgroundSchema,
   elements: z.array(boardElementSchema),
+  wireframe: wireframeSceneSchema.optional(),
 });
 
-export const boardTypeSchema = z.enum(['pages', 'canvas']);
+export const boardTypeSchema = z.enum(['pages', 'canvas', 'wireframe']);
 
 export const projectSchema = z.object({
   id: z.string().min(1),

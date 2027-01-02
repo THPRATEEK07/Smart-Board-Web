@@ -43,6 +43,30 @@ export type WireframeNodeKind =
   | 'flow-io'
   | 'sticky';
 
+export interface WireframeAutoLayout {
+  enabled: boolean;
+  direction: 'vertical' | 'horizontal';
+  padding: number;
+  gap: number;
+  align: 'start' | 'center' | 'stretch';
+}
+
+export interface WireframeTextStyle {
+  id: string;
+  name: string;
+  fontFamily: TextFontId;
+  fontSize: number;
+  fontWeight: 'normal' | 'bold';
+  textAlign: 'left' | 'center' | 'right';
+  textColor: string;
+}
+
+export interface WireframeComponentMaster {
+  id: string;
+  name: string;
+  template: WireframeNode;
+}
+
 export interface WireframeNode {
   id: string;
   kind: WireframeNodeKind;
@@ -73,6 +97,10 @@ export interface WireframeNode {
   textAlign: 'left' | 'center' | 'right';
   padding: number;
   gap: number;
+  /** Optional link to a reusable master component so edits sync across copies. */
+  componentId?: string;
+  /** Optional automatic layout for device frames (vertical or horizontal flow). */
+  autoLayout?: WireframeAutoLayout;
 }
 
 export interface WireframeConnector {
@@ -93,6 +121,9 @@ export interface WireframeScene {
   connectors: WireframeConnector[];
   snapToGrid: boolean;
   gridSize: number;
+  savedColors?: string[];
+  savedTextStyles?: WireframeTextStyle[];
+  components?: WireframeComponentMaster[];
 }
 
 export function createEmptyWireframeScene(): WireframeScene {

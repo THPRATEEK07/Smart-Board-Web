@@ -11,20 +11,32 @@ import {
 } from 'lucide-react';
 import type {
   TextFontId,
+  WireframeAutoLayout,
   WireframeConnector,
   WireframeConnectorStyle,
+  WireframeDevicePreset,
   WireframeNode,
+  WireframeTextStyle,
 } from '../../core/model';
 import { Button } from '../../shared/ui';
 import { TEXT_FONTS } from '../text/fontCatalog';
 import { WIREFRAME_SWATCHES } from './wireframeCatalog';
 import { WIREFRAME_ICONS } from './WireframeIcons';
+import {
+  FrameToolsSection,
+  MultiSelectArrangeSection,
+  ReuseAndStyleSection,
+} from './WireframeInspectorStage2';
+import type { AlignMode, DistributeMode, MatchSizeMode } from './wireframeLayoutOps';
 
 export interface WireframeInspectorProps {
   selectedNodes: readonly WireframeNode[];
   selectedConnector: WireframeConnector | null;
   snapToGrid: boolean;
   gridSize: number;
+  hasCopiedStyle: boolean;
+  savedColors: readonly string[];
+  savedTextStyles: readonly WireframeTextStyle[];
   onUpdateNodes: (ids: readonly string[], patch: Partial<WireframeNode>) => void;
   onUpdateConnector: (id: string, patch: Partial<WireframeConnector>) => void;
   onDeleteSelected: () => void;
@@ -33,6 +45,22 @@ export interface WireframeInspectorProps {
   onUngroupSelected: () => void;
   onToggleLockSelected: () => void;
   onSetGridOptions: (snapToGrid: boolean, gridSize: number) => void;
+  onAlign: (mode: AlignMode) => void;
+  onDistribute: (mode: DistributeMode) => void;
+  onMatchSize: (mode: MatchSizeMode) => void;
+  onTidyUp: () => void;
+  onOpenRepeat: () => void;
+  onCopyStyle: () => void;
+  onPasteStyle: () => void;
+  onSaveAsComponent: () => void;
+  onUpdateAllComponentCopies: () => void;
+  onDetachComponent: () => void;
+  onSaveColor: (color: string) => void;
+  onSaveTextStyle: () => void;
+  onApplyTextStyle: (style: WireframeTextStyle) => void;
+  onDeleteTextStyle: (id: string) => void;
+  onSetAutoLayout: (frameId: string, layout: WireframeAutoLayout) => void;
+  onAdaptFrame: (frameId: string, preset: Exclude<WireframeDevicePreset, 'custom'>) => void;
 }
 
 function ColorRow({
@@ -94,6 +122,9 @@ export function WireframeInspector({
   selectedConnector,
   snapToGrid,
   gridSize,
+  hasCopiedStyle,
+  savedColors,
+  savedTextStyles,
   onUpdateNodes,
   onUpdateConnector,
   onDeleteSelected,
@@ -102,6 +133,22 @@ export function WireframeInspector({
   onUngroupSelected,
   onToggleLockSelected,
   onSetGridOptions,
+  onAlign,
+  onDistribute,
+  onMatchSize,
+  onTidyUp,
+  onOpenRepeat,
+  onCopyStyle,
+  onPasteStyle,
+  onSaveAsComponent,
+  onUpdateAllComponentCopies,
+  onDetachComponent,
+  onSaveColor,
+  onSaveTextStyle,
+  onApplyTextStyle,
+  onDeleteTextStyle,
+  onSetAutoLayout,
+  onAdaptFrame,
 }: WireframeInspectorProps) {
   const single = selectedNodes.length === 1 ? selectedNodes[0] ?? null : null;
   const ids = selectedNodes.map((n) => n.id);
@@ -475,6 +522,32 @@ export function WireframeInspector({
                 />
               </label>
             </div>
+
+            {single.kind === 'frame' ? (
+              <FrameToolsSection
+                node={single}
+                onSetAutoLayout={(layout) => onSetAutoLayout(single.id, layout)}
+                onAdaptFrame={(preset) => onAdaptFrame(single.id, preset)}
+              />
+            ) : null}
+
+            <ReuseAndStyleSection
+              node={single}
+              hasCopiedStyle={hasCopiedStyle}
+              savedColors={savedColors}
+              savedTextStyles={savedTextStyles}
+              onOpenRepeat={onOpenRepeat}
+              onCopyStyle={onCopyStyle}
+              onPasteStyle={onPasteStyle}
+              onSaveAsComponent={onSaveAsComponent}
+              onUpdateAllComponentCopies={onUpdateAllComponentCopies}
+              onDetachComponent={onDetachComponent}
+              onSaveColor={onSaveColor}
+              onApplySavedColor={(col) => onUpdateNodes(ids, { fillColor: col })}
+              onSaveTextStyle={onSaveTextStyle}
+              onApplyTextStyle={onApplyTextStyle}
+              onDeleteTextStyle={onDeleteTextStyle}
+            />
           </>
         ) : selectedNodes.length > 1 ? (
           <>
@@ -502,6 +575,13 @@ export function WireframeInspector({
                 <span>Delete</span>
               </Button>
             </div>
+            <MultiSelectArrangeSection
+              count={selectedNodes.length}
+              onAlign={onAlign}
+              onDistribute={onDistribute}
+              onMatchSize={onMatchSize}
+              onTidyUp={onTidyUp}
+            />
             <p className="m-0 text-xs text-ink-muted">
               Drag any selected item to move them together.
             </p>

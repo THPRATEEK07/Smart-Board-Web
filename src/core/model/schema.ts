@@ -200,6 +200,14 @@ export const wireframeNodeKindSchema = z.enum([
 
 const safeColorString = z.string().min(1).max(40);
 
+export const wireframeAutoLayoutSchema = z.object({
+  enabled: z.boolean(),
+  direction: z.enum(['vertical', 'horizontal']),
+  padding: z.number().finite().min(0).max(160),
+  gap: z.number().finite().min(0).max(160),
+  align: z.enum(['start', 'center', 'stretch']),
+});
+
 export const wireframeNodeSchema = z.object({
   id: z.string().min(1),
   kind: wireframeNodeKindSchema,
@@ -222,13 +230,15 @@ export const wireframeNodeSchema = z.object({
   borderColor: safeColorString,
   borderWidth: z.number().finite().min(0).max(24),
   borderStyle: z.enum(['solid', 'dashed']),
-  borderRadius: z.number().finite().min(0).max(200),
+  borderRadius: z.number().finite().min(0).max(999),
   fontFamily: textFontIdSchema,
   fontSize: z.number().finite().min(6).max(200),
   fontWeight: z.enum(['normal', 'bold']),
   textAlign: z.enum(['left', 'center', 'right']),
   padding: z.number().finite().min(0).max(160),
   gap: z.number().finite().min(0).max(160),
+  componentId: z.string().min(1).optional(),
+  autoLayout: wireframeAutoLayoutSchema.optional(),
 });
 
 export const wireframeConnectorSchema = z.object({
@@ -244,11 +254,30 @@ export const wireframeConnectorSchema = z.object({
   label: z.string().max(200).optional(),
 });
 
+export const wireframeTextStyleSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(80),
+  fontFamily: textFontIdSchema,
+  fontSize: z.number().finite().min(6).max(200),
+  fontWeight: z.enum(['normal', 'bold']),
+  textAlign: z.enum(['left', 'center', 'right']),
+  textColor: safeColorString,
+});
+
+export const wireframeComponentMasterSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(120),
+  template: wireframeNodeSchema,
+});
+
 export const wireframeSceneSchema = z.object({
   nodes: z.array(wireframeNodeSchema),
   connectors: z.array(wireframeConnectorSchema),
   snapToGrid: z.boolean(),
   gridSize: z.number().finite().min(2).max(64),
+  savedColors: z.array(safeColorString).max(60).optional(),
+  savedTextStyles: z.array(wireframeTextStyleSchema).max(40).optional(),
+  components: z.array(wireframeComponentMasterSchema).max(100).optional(),
 });
 
 export const slideSchema = z.object({

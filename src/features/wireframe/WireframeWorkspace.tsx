@@ -1,4 +1,5 @@
 import {
+  Command,
   FolderKanban,
   Hand,
   Magnet,
@@ -7,6 +8,7 @@ import {
   PanelLeft,
   PanelRight,
   Redo2,
+  Replace,
   Spline,
   Undo2,
   ZoomIn,
@@ -16,10 +18,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   createEmptyWireframeScene,
   type BoardType,
+  type WireframeAutoLayout,
   type WireframeConnector,
+  type WireframeDevicePreset,
   type WireframeNode,
   type WireframeNodeKind,
   type WireframeScene,
+  type WireframeTextStyle,
 } from '../../core/model';
 import { SaveStatusIndicator } from '../../core/persistence/SaveStatus';
 import type { SaveStatus } from '../../core/persistence/useAutosave';
@@ -27,12 +32,43 @@ import { useDocumentStore } from '../../core/store';
 import { createId } from '../../shared/utils/id';
 import { ProjectTitleInput } from '../../app/ProjectTitleInput';
 import { ProjectsDialog } from '../projects/ProjectsDialog';
-import { createWireframeNode } from './wireframeCatalog';
+import {
+  createWireframeNode,
+  DEVICE_FRAME_PRESETS,
+  WIREFRAME_CATALOG,
+} from './wireframeCatalog';
 import { WireframeCanvas, type WireframeTool, type WireframeViewport } from './WireframeCanvas';
+import {
+  WireframeCommandPalette,
+  type WireframeCommand,
+} from './WireframeCommandPalette';
+import { WireframeFindReplaceDialog } from './WireframeFindReplaceDialog';
 import { findContainingFrame, getNodesBounds, snapValue } from './wireframeGeometry';
 import { commitWireframeChange, useWireframeHistory } from './wireframeHistory';
 import { WireframeInspector } from './WireframeInspector';
+import {
+  adaptFrameToSize,
+  alignNodes,
+  applyFrameAutoLayout,
+  buildRepeatNodes,
+  distributeNodes,
+  extractNodeStyle,
+  findAndReplaceInNodes,
+  matchNodeSizes,
+  syncComponentCopies,
+  tidyUpNodes,
+  type AlignMode,
+  type DistributeMode,
+  type MatchSizeMode,
+  type WireframeStyleProps,
+} from './wireframeLayoutOps';
+import { WireframeRepeatDialog } from './WireframeRepeatDialog';
 import { WireframeSidebar } from './WireframeSidebar';
+import {
+  buildStarterScreen,
+  STARTER_SCREENS,
+  type StarterScreenId,
+} from './wireframeTemplates';
 
 export interface WireframeWorkspaceProps {
   projectId: string;
@@ -85,6 +121,18 @@ export default function WireframeWorkspace({
     typeof window === 'undefined' ? true : window.innerWidth >= 1024,
   );
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [repeatOpen, setRepeatOpen] = useState(false);
+  const [findReplaceOpen, setFindReplaceOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [copiedStyle, setCopiedStyle] = useState<WireframeStyleProps | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+
+  const showNotice = useCallback((msg: string) => {
+    setStatusNotice(msg);
+    window.setTimeout(() => {
+      setStatusNotice((curr) => (curr === msg ? null : curr));
+    }, 2600);
+  }, []);
 
   const selectedNodes = useMemo(
     () => scene.nodes.filter((n) => selectedNodeIds.includes(n.id)),
@@ -145,12 +193,245 @@ export default function WireframeWorkspace({
         const host = targetFrame ?? findContainingFrame(node, scene.nodes, new Set([node.id]));
         if (host) node.parentId = host.id;
       }
-      handleCommit((s) => ({ ...s, nodes: [...s.nodes, node] }));
+      handleCommit((s) => {
+        let nextNodes = [...s.nodes, node];
+        if (node.parentId) {
+          const parent = nextNodes.find((n) => n.id === node.parentId);
+          if (parent?.autoLayout?.enabled) {
+            nextNodes = applyFrameAutoLayout(nextNodes, parent.id, parent.autoLayout);
+          }
+        }
+        return { ...s, nodes: nextNodes };
+      });
       setTool('select');
       setSelectedNodeIds([node.id]);
       setSelectedConnectorId(null);
     },
     [handleCommit, readOnly, scene.gridSize, scene.nodes, scene.snapToGrid, selectedNodes, viewport],
+  );
+
+  const handleAddStarterScreen = useCallback(
+    (screenId: StarterScreenId) => {
+      if (readOnly) return;
+      const existingFrames = scene.nodes.filter((n) => n.kind === 'frame');
+      const offsetX =
+        existingFrames.length > 0
+          ? Math.max(...existingFrames.map((f) => f.x + f.width)) + 80
+          : 60;
+      const offsetY = 40;
+      const screenNodes = buildStarterScreen(screenId, offsetX, offsetY);
+      const frameId = screenNodes[0]?.id;
+      handleCommit((s) => ({ ...s, nodes: [...s.nodes, ...screenNodes] }));
+      if (frameId) setSelectedNodeIds([frameId]);
+      showNotice(`Added ${STARTER_SCREENS.find((st) => st.id === screenId)?.label ?? 'starter'} screen.`);
+    },
+    [handleCommit, readOnly, scene.nodes, showNotice],
+  );
+
+  const handleInsertComponent = useCallback(
+    (componentId: string) => {
+      const master = (scene.components ?? []).find((c) => c.id === componentId);
+      if (!master || readOnly) return;
+      const cx = (window.innerWidth * 0.45 - viewport.offsetX) / viewport.scale;
+      const cy = (window.innerHeight * 0.45 - viewport.offsetY) / viewport.scale;
+      const instance: WireframeNode = {
+        ...master.template,
+        id: createId(),
+        x: snapValue(cx - master.template.width / 2, scene.gridSize, scene.snapToGrid),
+        y: snapValue(cy - master.template.height / 2, scene.gridSize, scene.snapToGrid),
+        componentId: master.id,
+        locked: false,
+      };
+      delete instance.parentId;
+      delete instance.groupId;
+      handleCommit((s) => ({ ...s, nodes: [...s.nodes, instance] }));
+      setSelectedNodeIds([instance.id]);
+    },
+    [handleCommit, readOnly, scene.components, scene.gridSize, scene.snapToGrid, viewport],
+  );
+
+  const handleSaveAsComponent = useCallback(() => {
+    const single = selectedNodes.length === 1 ? selectedNodes[0] : null;
+    if (!single || single.kind === 'frame') return;
+    const compId = createId();
+    const label = single.name || single.text || 'Component';
+    handleCommit((s) => ({
+      ...s,
+      components: [...(s.components ?? []), { id: compId, name: label, template: { ...single } }],
+      nodes: s.nodes.map((n) => (n.id === single.id ? { ...n, componentId: compId } : n)),
+    }));
+    showNotice(`Saved "${label}" as a reusable component.`);
+  }, [handleCommit, selectedNodes, showNotice]);
+
+  const handleUpdateAllComponentCopies = useCallback(() => {
+    const single = selectedNodes.length === 1 ? selectedNodes[0] : null;
+    if (!single?.componentId) return;
+    const compId = single.componentId;
+    handleCommit((s) => ({
+      ...s,
+      components: (s.components ?? []).map((c) =>
+        c.id === compId ? { ...c, template: { ...single } } : c,
+      ),
+      nodes: syncComponentCopies(s.nodes, compId, single),
+    }));
+    showNotice('Updated all copies of this component.');
+  }, [handleCommit, selectedNodes, showNotice]);
+
+  const handleDetachComponent = useCallback(() => {
+    const single = selectedNodes.length === 1 ? selectedNodes[0] : null;
+    if (!single?.componentId) return;
+    handleCommit((s) => ({
+      ...s,
+      nodes: s.nodes.map((n) => {
+        if (n.id !== single.id) return n;
+        const copy = { ...n };
+        delete copy.componentId;
+        return copy;
+      }),
+    }));
+  }, [handleCommit, selectedNodes]);
+
+  const handleCopyStyle = useCallback(() => {
+    const single = selectedNodes.length === 1 ? selectedNodes[0] : null;
+    if (!single) return;
+    setCopiedStyle(extractNodeStyle(single));
+    showNotice('Copied style.');
+  }, [selectedNodes, showNotice]);
+
+  const handlePasteStyle = useCallback(() => {
+    if (!copiedStyle || selectedNodeIds.length === 0) return;
+    const idSet = new Set(selectedNodeIds);
+    handleCommit((s) => ({
+      ...s,
+      nodes: s.nodes.map((n) => (idSet.has(n.id) ? { ...n, ...copiedStyle } : n)),
+    }));
+    showNotice('Applied copied style.');
+  }, [copiedStyle, handleCommit, selectedNodeIds, showNotice]);
+
+  const handleAlign = useCallback(
+    (mode: AlignMode) => {
+      const idSet = new Set(selectedNodeIds);
+      handleCommit((s) => ({ ...s, nodes: alignNodes(s.nodes, idSet, mode) }));
+    },
+    [handleCommit, selectedNodeIds],
+  );
+
+  const handleDistribute = useCallback(
+    (mode: DistributeMode) => {
+      const idSet = new Set(selectedNodeIds);
+      handleCommit((s) => ({ ...s, nodes: distributeNodes(s.nodes, idSet, mode) }));
+    },
+    [handleCommit, selectedNodeIds],
+  );
+
+  const handleMatchSize = useCallback(
+    (mode: MatchSizeMode) => {
+      const idSet = new Set(selectedNodeIds);
+      handleCommit((s) => ({ ...s, nodes: matchNodeSizes(s.nodes, idSet, mode) }));
+    },
+    [handleCommit, selectedNodeIds],
+  );
+
+  const handleTidyUp = useCallback(() => {
+    const idSet = new Set(selectedNodeIds);
+    handleCommit((s) => ({ ...s, nodes: tidyUpNodes(s.nodes, idSet, 20) }));
+  }, [handleCommit, selectedNodeIds]);
+
+  const handleApplyRepeat = useCallback(
+    (opts: { cols: number; rows: number; gapX: number; gapY: number; sampleData: string }) => {
+      const single = selectedNodes.length === 1 ? selectedNodes[0] : null;
+      if (!single) return;
+      const copies = buildRepeatNodes(
+        single,
+        opts.cols,
+        opts.rows,
+        opts.gapX,
+        opts.gapY,
+        opts.sampleData,
+      );
+      if (copies.length === 0) return;
+      handleCommit((s) => ({ ...s, nodes: [...s.nodes, ...copies] }));
+      setSelectedNodeIds([single.id, ...copies.map((c) => c.id)]);
+      showNotice(`Added ${copies.length} repeated copies.`);
+    },
+    [handleCommit, selectedNodes, showNotice],
+  );
+
+  const handleSetAutoLayout = useCallback(
+    (frameId: string, layout: WireframeAutoLayout) => {
+      handleCommit((s) => ({
+        ...s,
+        nodes: applyFrameAutoLayout(s.nodes, frameId, layout),
+      }));
+    },
+    [handleCommit],
+  );
+
+  const handleAdaptFrame = useCallback(
+    (frameId: string, preset: Exclude<WireframeDevicePreset, 'custom'>) => {
+      const target = DEVICE_FRAME_PRESETS[preset];
+      handleCommit((s) => ({
+        ...s,
+        nodes: adaptFrameToSize(s.nodes, frameId, target.width, target.height, preset),
+      }));
+      showNotice(`Adapted screen to ${target.label} (${target.width}×${target.height}).`);
+    },
+    [handleCommit, showNotice],
+  );
+
+  const handleSaveColor = useCallback(
+    (color: string) => {
+      if (!color || color === 'transparent') return;
+      handleCommit((s) => {
+        const prev = s.savedColors ?? [];
+        if (prev.some((c) => c.toLowerCase() === color.toLowerCase())) return s;
+        return { ...s, savedColors: [...prev, color] };
+      });
+      showNotice('Saved colour.');
+    },
+    [handleCommit, showNotice],
+  );
+
+  const handleSaveTextStyle = useCallback(() => {
+    const single = selectedNodes.length === 1 ? selectedNodes[0] : null;
+    if (!single) return;
+    const style: WireframeTextStyle = {
+      id: createId(),
+      name: single.name.slice(0, 24) || 'Style',
+      fontFamily: single.fontFamily,
+      fontSize: single.fontSize,
+      fontWeight: single.fontWeight,
+      textAlign: single.textAlign,
+      textColor: single.textColor,
+    };
+    handleCommit((s) => ({
+      ...s,
+      savedTextStyles: [...(s.savedTextStyles ?? []), style],
+    }));
+    showNotice(`Saved text style "${style.name}".`);
+  }, [handleCommit, selectedNodes, showNotice]);
+
+  const handleApplyTextStyle = useCallback(
+    (style: WireframeTextStyle) => {
+      if (selectedNodeIds.length === 0) return;
+      const idSet = new Set(selectedNodeIds);
+      handleCommit((s) => ({
+        ...s,
+        nodes: s.nodes.map((n) =>
+          idSet.has(n.id)
+            ? {
+                ...n,
+                fontFamily: style.fontFamily,
+                fontSize: style.fontSize,
+                fontWeight: style.fontWeight,
+                textAlign: style.textAlign,
+                textColor: style.textColor,
+              }
+            : n,
+        ),
+      }));
+    },
+    [handleCommit, selectedNodeIds],
   );
 
   const handleUpdateNodes = useCallback(
@@ -296,13 +577,98 @@ export default function WireframeWorkspace({
     });
   }, [leftOpen, rightOpen, scene.nodes]);
 
+  const commands = useMemo<WireframeCommand[]>(() => {
+    const list: WireframeCommand[] = [
+      { id: 'tool-select', label: 'Select tool', group: 'Tools', run: () => setTool('select') },
+      { id: 'tool-pan', label: 'Pan tool', group: 'Tools', run: () => setTool('hand') },
+      { id: 'tool-connect', label: 'Connector arrow tool', group: 'Tools', run: () => setTool('connect') },
+      { id: 'toggle-snap', label: 'Toggle snap to grid', group: 'Canvas', run: () => handleCommit((s) => ({ ...s, snapToGrid: !s.snapToGrid })) },
+      { id: 'zoom-fit', label: 'Zoom to fit all', group: 'Canvas', run: handleZoomToFit },
+      { id: 'find-replace', label: 'Find and replace text', group: 'Edit', run: () => setFindReplaceOpen(true) },
+      { id: 'undo', label: 'Undo', group: 'Edit', run: () => void useWireframeHistory.getState().undo(slideId) },
+      { id: 'redo', label: 'Redo', group: 'Edit', run: () => void useWireframeHistory.getState().redo(slideId) },
+      { id: 'repeat', label: 'Repeat in row or grid', group: 'Layout', run: () => setRepeatOpen(true) },
+      { id: 'copy-style', label: 'Copy style', group: 'Style', run: handleCopyStyle },
+      { id: 'paste-style', label: 'Paste style', group: 'Style', run: handlePasteStyle },
+      { id: 'save-comp', label: 'Save as reusable component', group: 'Components', run: handleSaveAsComponent },
+      { id: 'align-left', label: 'Align left', group: 'Align', run: () => handleAlign('left') },
+      { id: 'align-center', label: 'Align center', group: 'Align', run: () => handleAlign('center') },
+      { id: 'align-right', label: 'Align right', group: 'Align', run: () => handleAlign('right') },
+      { id: 'align-top', label: 'Align top', group: 'Align', run: () => handleAlign('top') },
+      { id: 'align-middle', label: 'Align middle', group: 'Align', run: () => handleAlign('middle') },
+      { id: 'tidy-up', label: 'Tidy up selection', group: 'Align', run: handleTidyUp },
+      { id: 'group', label: 'Group selection', group: 'Arrange', run: handleGroupSelected },
+      { id: 'ungroup', label: 'Ungroup selection', group: 'Arrange', run: handleUngroupSelected },
+      { id: 'lock', label: 'Lock / Unlock selection', group: 'Arrange', run: handleToggleLockSelected },
+    ];
+    for (const sc of STARTER_SCREENS) {
+      list.push({
+        id: `screen-${sc.id}`,
+        label: `Add ${sc.label} starter screen`,
+        group: 'Screens',
+        keywords: sc.description,
+        run: () => handleAddStarterScreen(sc.id),
+      });
+    }
+    for (const item of WIREFRAME_CATALOG) {
+      list.push({
+        id: `block-${item.kind}${item.devicePreset ? `-${item.devicePreset}` : ''}`,
+        label: `Add ${item.label}`,
+        group: 'Library',
+        keywords: item.keywords,
+        run: () =>
+          handleAddItem(item.kind, {
+            width: item.width,
+            height: item.height,
+            ...(item.devicePreset ? { devicePreset: item.devicePreset, text: item.label, name: item.label } : {}),
+          }),
+      });
+    }
+    return list;
+  }, [
+    handleAddItem,
+    handleAddStarterScreen,
+    handleAlign,
+    handleCommit,
+    handleCopyStyle,
+    handleGroupSelected,
+    handlePasteStyle,
+    handleSaveAsComponent,
+    handleTidyUp,
+    handleToggleLockSelected,
+    handleUngroupSelected,
+    handleZoomToFit,
+    slideId,
+  ]);
+
   // Keyboard shortcuts isolated to Wireframe workspace.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
+      if (mod && key === 'k') {
+        e.preventDefault();
+        setCommandOpen((o) => !o);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+
+      if (mod && e.altKey && key === 'c') {
+        e.preventDefault();
+        handleCopyStyle();
+        return;
+      }
+      if (mod && e.altKey && key === 'v') {
+        e.preventDefault();
+        handlePasteStyle();
+        return;
+      }
+      if (mod && key === 'f') {
+        e.preventDefault();
+        setFindReplaceOpen(true);
+        return;
+      }
 
       if (mod && key === 'z') {
         e.preventDefault();
@@ -346,9 +712,11 @@ export default function WireframeWorkspace({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     handleCommit,
+    handleCopyStyle,
     handleDeleteSelected,
     handleDuplicateSelected,
     handleGroupSelected,
+    handlePasteStyle,
     handleUngroupSelected,
     scene.gridSize,
     scene.snapToGrid,
@@ -430,6 +798,27 @@ export default function WireframeWorkspace({
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
+            data-testid="wf-open-commands"
+            aria-label="Quick command search"
+            title="Quick command search (Ctrl+K)"
+            onClick={() => setCommandOpen(true)}
+            className="hidden min-h-9 cursor-pointer items-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-bold text-ink hover:bg-surface-hover sm:inline-flex"
+          >
+            <Command className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden xl:inline">Commands</span>
+          </button>
+          <button
+            type="button"
+            data-testid="wf-open-find-replace"
+            aria-label="Find and replace text"
+            title="Find and replace text"
+            onClick={() => setFindReplaceOpen(true)}
+            className="hidden min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-md border border-border text-ink hover:bg-surface-hover md:inline-flex"
+          >
+            <Replace className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             aria-label="Undo"
             disabled={!canUndo}
             onClick={() => useWireframeHistory.getState().undo(slideId)}
@@ -509,11 +898,20 @@ export default function WireframeWorkspace({
         {leftOpen ? (
           <div className="absolute inset-y-0 left-0 z-40 shadow-xl md:static md:z-auto md:shadow-none">
             <WireframeSidebar
-            nodes={scene.nodes}
-            connectors={scene.connectors}
-            selectedNodeIds={selectedNodeIds}
-            selectedConnectorId={selectedConnectorId}
-            onAddItem={(kind, overrides) => handleAddItem(kind, overrides)}
+              nodes={scene.nodes}
+              connectors={scene.connectors}
+              components={scene.components ?? []}
+              selectedNodeIds={selectedNodeIds}
+              selectedConnectorId={selectedConnectorId}
+              onAddItem={(kind, overrides) => handleAddItem(kind, overrides)}
+              onAddStarterScreen={handleAddStarterScreen}
+              onInsertComponent={handleInsertComponent}
+              onDeleteComponent={(compId) =>
+                handleCommit((s) => ({
+                  ...s,
+                  components: (s.components ?? []).filter((c) => c.id !== compId),
+                }))
+              }
             onSelectNode={(id, additive) => {
               setSelectedConnectorId(null);
               setSelectedNodeIds((prev) =>
@@ -587,6 +985,9 @@ export default function WireframeWorkspace({
               selectedConnector={selectedConnector}
               snapToGrid={scene.snapToGrid}
               gridSize={scene.gridSize}
+              hasCopiedStyle={copiedStyle !== null}
+              savedColors={scene.savedColors ?? []}
+              savedTextStyles={scene.savedTextStyles ?? []}
               onUpdateNodes={handleUpdateNodes}
               onUpdateConnector={handleUpdateConnector}
               onDeleteSelected={handleDeleteSelected}
@@ -597,10 +998,65 @@ export default function WireframeWorkspace({
               onSetGridOptions={(snapToGrid, gridSize) =>
                 handleCommit((s) => ({ ...s, snapToGrid, gridSize }))
               }
+              onAlign={handleAlign}
+              onDistribute={handleDistribute}
+              onMatchSize={handleMatchSize}
+              onTidyUp={handleTidyUp}
+              onOpenRepeat={() => setRepeatOpen(true)}
+              onCopyStyle={handleCopyStyle}
+              onPasteStyle={handlePasteStyle}
+              onSaveAsComponent={handleSaveAsComponent}
+              onUpdateAllComponentCopies={handleUpdateAllComponentCopies}
+              onDetachComponent={handleDetachComponent}
+              onSaveColor={handleSaveColor}
+              onSaveTextStyle={handleSaveTextStyle}
+              onApplyTextStyle={handleApplyTextStyle}
+              onDeleteTextStyle={(id) =>
+                handleCommit((s) => ({
+                  ...s,
+                  savedTextStyles: (s.savedTextStyles ?? []).filter((st) => st.id !== id),
+                }))
+              }
+              onSetAutoLayout={handleSetAutoLayout}
+              onAdaptFrame={handleAdaptFrame}
             />
           </div>
         ) : null}
       </div>
+
+      {statusNotice ? (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-lg"
+        >
+          {statusNotice}
+        </div>
+      ) : null}
+
+      <WireframeRepeatDialog
+        open={repeatOpen}
+        sourceLabel={selectedNodes[0]?.text ?? 'Item 1'}
+        onOpenChange={setRepeatOpen}
+        onApply={handleApplyRepeat}
+      />
+
+      <WireframeFindReplaceDialog
+        open={findReplaceOpen}
+        nodes={scene.nodes}
+        onOpenChange={setFindReplaceOpen}
+        onReplaceAll={(find, replace, cs) => {
+          const res = findAndReplaceInNodes(scene.nodes, find, replace, cs);
+          if (res.count === 0) return;
+          handleCommit((s) => ({ ...s, nodes: findAndReplaceInNodes(s.nodes, find, replace, cs).nodes }));
+          showNotice(`Replaced ${res.count} ${res.count === 1 ? 'match' : 'matches'}.`);
+        }}
+      />
+
+      <WireframeCommandPalette
+        open={commandOpen}
+        commands={commands}
+        onOpenChange={setCommandOpen}
+      />
 
       <ProjectsDialog
         open={projectsOpen}

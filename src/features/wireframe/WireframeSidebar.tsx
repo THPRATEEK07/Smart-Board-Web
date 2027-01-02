@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type {
+  WireframeComponentMaster,
   WireframeConnector,
   WireframeNode,
   WireframeNodeKind,
@@ -22,13 +23,18 @@ import {
   WIREFRAME_CATEGORIES,
   type WireframeCategory,
 } from './wireframeCatalog';
+import { STARTER_SCREENS, type StarterScreenId } from './wireframeTemplates';
 
 export interface WireframeSidebarProps {
   nodes: readonly WireframeNode[];
   connectors: readonly WireframeConnector[];
+  components: readonly WireframeComponentMaster[];
   selectedNodeIds: readonly string[];
   selectedConnectorId: string | null;
   onAddItem: (kind: WireframeNodeKind, overrides?: Partial<WireframeNode>) => void;
+  onAddStarterScreen: (screenId: StarterScreenId) => void;
+  onInsertComponent: (componentId: string) => void;
+  onDeleteComponent: (componentId: string) => void;
   onSelectNode: (nodeId: string, additive: boolean) => void;
   onSelectConnector: (connectorId: string) => void;
   onToggleHidden: (nodeId: string) => void;
@@ -41,9 +47,13 @@ export interface WireframeSidebarProps {
 export function WireframeSidebar({
   nodes,
   connectors,
+  components,
   selectedNodeIds,
   selectedConnectorId,
   onAddItem,
+  onAddStarterScreen,
+  onInsertComponent,
+  onDeleteComponent,
   onSelectNode,
   onSelectConnector,
   onToggleHidden,
@@ -52,7 +62,7 @@ export function WireframeSidebar({
   onDeleteNode,
   onDeleteConnector,
 }: WireframeSidebarProps) {
-  const [tab, setTab] = useState<'library' | 'layers'>('library');
+  const [tab, setTab] = useState<'library' | 'screens' | 'layers'>('library');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<WireframeCategory>('all');
   const [customOpen, setCustomOpen] = useState(false);
@@ -107,7 +117,7 @@ export function WireframeSidebar({
       aria-label="Wireframe library and layers"
       className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-surface"
     >
-      <div className="flex border-b border-border p-1.5" role="tablist">
+      <div className="flex border-b border-border p-1" role="tablist">
         <button
           type="button"
           role="tab"
@@ -115,7 +125,7 @@ export function WireframeSidebar({
           data-testid="wf-tab-library"
           onClick={() => setTab('library')}
           className={cn(
-            'min-h-9 flex-1 cursor-pointer rounded-md text-sm font-bold',
+            'min-h-9 flex-1 cursor-pointer rounded-md text-xs font-bold',
             tab === 'library' ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-surface-hover',
           )}
         >
@@ -124,11 +134,24 @@ export function WireframeSidebar({
         <button
           type="button"
           role="tab"
+          aria-selected={tab === 'screens'}
+          data-testid="wf-tab-screens"
+          onClick={() => setTab('screens')}
+          className={cn(
+            'min-h-9 flex-1 cursor-pointer rounded-md text-xs font-bold',
+            tab === 'screens' ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-surface-hover',
+          )}
+        >
+          Screens
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === 'layers'}
           data-testid="wf-tab-layers"
           onClick={() => setTab('layers')}
           className={cn(
-            'min-h-9 flex-1 cursor-pointer rounded-md text-sm font-bold',
+            'min-h-9 flex-1 cursor-pointer rounded-md text-xs font-bold',
             tab === 'layers' ? 'bg-accent-soft text-accent' : 'text-ink-muted hover:bg-surface-hover',
           )}
         >
@@ -136,8 +159,62 @@ export function WireframeSidebar({
         </button>
       </div>
 
-      {tab === 'library' ? (
+      {tab === 'screens' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
+          <p className="m-0 mb-2 text-xs text-ink-muted">
+            Tap any starter screen to drop a ready-to-edit design on your canvas.
+          </p>
+          <div className="flex flex-col gap-2">
+            {STARTER_SCREENS.map((screen) => (
+              <button
+                key={screen.id}
+                type="button"
+                data-testid={`wf-starter-${screen.id}`}
+                onClick={() => onAddStarterScreen(screen.id)}
+                className="flex cursor-pointer flex-col items-start rounded-lg border border-border bg-surface p-2.5 text-left transition-colors hover:border-accent hover:bg-accent-soft"
+              >
+                <span className="text-sm font-bold text-ink">{screen.label}</span>
+                <span className="text-xs text-ink-muted">
+                  {screen.description} · {screen.defaultDevice}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : tab === 'library' ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2 p-2.5">
+          {components.length > 0 && !search.trim() ? (
+            <div className="rounded-lg border border-accent/30 bg-accent-soft/50 p-2">
+              <p className="m-0 mb-1.5 text-[11px] font-bold text-accent">
+                Reusable components ({components.length})
+              </p>
+              <div className="flex flex-col gap-1">
+                {components.map((comp) => (
+                  <div
+                    key={comp.id}
+                    className="flex items-center justify-between gap-1 rounded bg-surface px-2 py-1 text-xs"
+                  >
+                    <button
+                      type="button"
+                      data-testid={`wf-insert-comp-${comp.id}`}
+                      onClick={() => onInsertComponent(comp.id)}
+                      className="min-w-0 flex-1 cursor-pointer truncate text-left font-bold text-ink hover:text-accent"
+                    >
+                      + {comp.name}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete component ${comp.name}`}
+                      onClick={() => onDeleteComponent(comp.id)}
+                      className="cursor-pointer p-0.5 text-ink-muted hover:text-danger"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="relative">
             <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-ink-muted" aria-hidden="true" />
             <input

@@ -28,12 +28,15 @@ export {
 export {
   createEmptyWireframeScene,
   type WireframeAnchor,
+  type WireframeAutoLayout,
+  type WireframeComponentMaster,
   type WireframeConnector,
   type WireframeConnectorStyle,
   type WireframeDevicePreset,
   type WireframeNode,
   type WireframeNodeKind,
   type WireframeScene,
+  type WireframeTextStyle,
 } from './wireframeTypes';
 export {
   backgroundPatternSchema,

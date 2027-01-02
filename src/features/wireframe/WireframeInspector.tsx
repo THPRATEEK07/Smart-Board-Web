@@ -30,6 +30,7 @@ import {
 import type { AlignMode, DistributeMode, MatchSizeMode } from './wireframeLayoutOps';
 
 export interface WireframeInspectorProps {
+  allFrames: readonly WireframeNode[];
   selectedNodes: readonly WireframeNode[];
   selectedConnector: WireframeConnector | null;
   snapToGrid: boolean;
@@ -61,6 +62,7 @@ export interface WireframeInspectorProps {
   onDeleteTextStyle: (id: string) => void;
   onSetAutoLayout: (frameId: string, layout: WireframeAutoLayout) => void;
   onAdaptFrame: (frameId: string, preset: Exclude<WireframeDevicePreset, 'custom'>) => void;
+  onOpenPreview: () => void;
 }
 
 function ColorRow({
@@ -118,6 +120,7 @@ function ColorRow({
 }
 
 export function WireframeInspector({
+  allFrames,
   selectedNodes,
   selectedConnector,
   snapToGrid,
@@ -149,6 +152,7 @@ export function WireframeInspector({
   onDeleteTextStyle,
   onSetAutoLayout,
   onAdaptFrame,
+  onOpenPreview,
 }: WireframeInspectorProps) {
   const single = selectedNodes.length === 1 ? selectedNodes[0] ?? null : null;
   const ids = selectedNodes.map((n) => n.id);
@@ -529,6 +533,39 @@ export function WireframeInspector({
                 onSetAutoLayout={(layout) => onSetAutoLayout(single.id, layout)}
                 onAdaptFrame={(preset) => onAdaptFrame(single.id, preset)}
               />
+            ) : allFrames.length > 0 ? (
+              <div className="flex flex-col gap-1 border-t border-border pt-2.5">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] font-bold text-ink-muted">
+                    Link to screen (Prototype)
+                  </span>
+                  <select
+                    data-testid="wf-link-target"
+                    value={single.linkToFrameId ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      onUpdateNodes(ids, { linkToFrameId: val || undefined });
+                    }}
+                    className="rounded-md border border-border bg-surface px-2 py-1.5 text-xs text-ink"
+                  >
+                    <option value="">No link</option>
+                    {allFrames.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.text || f.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {single.linkToFrameId ? (
+                  <button
+                    type="button"
+                    onClick={onOpenPreview}
+                    className="cursor-pointer self-start text-[11px] font-bold text-accent hover:underline"
+                  >
+                    Test in preview →
+                  </button>
+                ) : null}
+              </div>
             ) : null}
 
             <ReuseAndStyleSection

@@ -99,6 +99,8 @@ export interface WireframeNode {
   gap: number;
   /** Optional link to a reusable master component so edits sync across copies. */
   componentId?: string;
+  /** Optional target frame ID navigated to in clickable prototype preview. */
+  linkToFrameId?: string;
   /** Optional automatic layout for device frames (vertical or horizontal flow). */
   autoLayout?: WireframeAutoLayout;
 }

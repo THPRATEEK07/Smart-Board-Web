@@ -238,6 +238,7 @@ export const wireframeNodeSchema = z.object({
   padding: z.number().finite().min(0).max(160),
   gap: z.number().finite().min(0).max(160),
   componentId: z.string().min(1).optional(),
+  linkToFrameId: z.string().min(1).optional(),
   autoLayout: wireframeAutoLayoutSchema.optional(),
 });
 

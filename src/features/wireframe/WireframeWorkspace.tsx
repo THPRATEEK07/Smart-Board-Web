@@ -1,5 +1,6 @@
 import {
   Command,
+  Download,
   FolderKanban,
   Hand,
   Magnet,
@@ -7,6 +8,7 @@ import {
   MousePointer2,
   PanelLeft,
   PanelRight,
+  Play,
   Redo2,
   Replace,
   Spline,
@@ -63,6 +65,8 @@ import {
   type WireframeStyleProps,
 } from './wireframeLayoutOps';
 import { WireframeRepeatDialog } from './WireframeRepeatDialog';
+import { WireframeExportDialog } from './WireframeExportDialog';
+import { WireframePreviewModal } from './WireframePreviewModal';
 import { WireframeSidebar } from './WireframeSidebar';
 import {
   buildStarterScreen,
@@ -93,6 +97,7 @@ export default function WireframeWorkspace({
   onDuplicateCurrent,
   onDeleteProject,
 }: WireframeWorkspaceProps) {
+  const projectName = useDocumentStore((s) => s.project.name);
   const slide = useDocumentStore((s) => s.slidesById[slideId]);
   const scene = useMemo(
     () => slide?.wireframe ?? createEmptyWireframeScene(),
@@ -124,6 +129,8 @@ export default function WireframeWorkspace({
   const [repeatOpen, setRepeatOpen] = useState(false);
   const [findReplaceOpen, setFindReplaceOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [copiedStyle, setCopiedStyle] = useState<WireframeStyleProps | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
@@ -138,6 +145,16 @@ export default function WireframeWorkspace({
     () => scene.nodes.filter((n) => selectedNodeIds.includes(n.id)),
     [scene.nodes, selectedNodeIds],
   );
+  const allFrames = useMemo(
+    () => scene.nodes.filter((n) => n.kind === 'frame' && !n.hidden),
+    [scene.nodes],
+  );
+  const activeFrameId = useMemo(() => {
+    const sel = selectedNodes[0];
+    if (!sel) return allFrames[0]?.id ?? null;
+    if (sel.kind === 'frame') return sel.id;
+    return sel.parentId ?? allFrames[0]?.id ?? null;
+  }, [allFrames, selectedNodes]);
   const selectedConnector = useMemo(
     () => scene.connectors.find((c) => c.id === selectedConnectorId) ?? null,
     [scene.connectors, selectedConnectorId],
@@ -439,7 +456,14 @@ export default function WireframeWorkspace({
       const idSet = new Set(ids);
       handleCommit((s) => ({
         ...s,
-        nodes: s.nodes.map((n) => (idSet.has(n.id) ? { ...n, ...patch } : n)),
+        nodes: s.nodes.map((n) => {
+          if (!idSet.has(n.id)) return n;
+          const merged = { ...n, ...patch };
+          if ('linkToFrameId' in patch && !patch.linkToFrameId) {
+            delete merged.linkToFrameId;
+          }
+          return merged;
+        }),
       }));
     },
     [handleCommit],
@@ -473,12 +497,14 @@ export default function WireframeWorkspace({
       nodes: s.nodes
         .filter((n) => !delSet.has(n.id))
         .map((n) => {
-          if (n.parentId && delSet.has(n.parentId)) {
-            const copy = { ...n };
-            delete copy.parentId;
-            return copy;
+          const updated = { ...n };
+          if (updated.parentId && delSet.has(updated.parentId)) {
+            delete updated.parentId;
           }
-          return n;
+          if (updated.linkToFrameId && delSet.has(updated.linkToFrameId)) {
+            delete updated.linkToFrameId;
+          }
+          return updated;
         }),
       connectors: s.connectors.filter((c) => !delSet.has(c.fromId) && !delSet.has(c.toId)),
     }));
@@ -584,6 +610,8 @@ export default function WireframeWorkspace({
       { id: 'tool-connect', label: 'Connector arrow tool', group: 'Tools', run: () => setTool('connect') },
       { id: 'toggle-snap', label: 'Toggle snap to grid', group: 'Canvas', run: () => handleCommit((s) => ({ ...s, snapToGrid: !s.snapToGrid })) },
       { id: 'zoom-fit', label: 'Zoom to fit all', group: 'Canvas', run: handleZoomToFit },
+      { id: 'preview', label: 'Preview clickable prototype', group: 'Preview', run: () => setPreviewOpen(true) },
+      { id: 'export', label: 'Export PNG / SVG / PDF / React code', group: 'Export', run: () => setExportOpen(true) },
       { id: 'find-replace', label: 'Find and replace text', group: 'Edit', run: () => setFindReplaceOpen(true) },
       { id: 'undo', label: 'Undo', group: 'Edit', run: () => void useWireframeHistory.getState().undo(slideId) },
       { id: 'redo', label: 'Redo', group: 'Edit', run: () => void useWireframeHistory.getState().redo(slideId) },
@@ -798,6 +826,28 @@ export default function WireframeWorkspace({
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
+            data-testid="wf-open-preview"
+            aria-label="Preview clickable prototype"
+            title="Preview prototype"
+            onClick={() => setPreviewOpen(true)}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md bg-accent px-2.5 text-xs font-bold text-on-accent hover:opacity-90"
+          >
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Preview</span>
+          </button>
+          <button
+            type="button"
+            data-testid="wf-open-export"
+            aria-label="Export and code handoff"
+            title="Export PNG, SVG, PDF, project file or React code"
+            onClick={() => setExportOpen(true)}
+            className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center gap-1 rounded-md border border-border bg-surface px-2 text-xs font-bold text-ink hover:bg-surface-hover"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden xl:inline">Export</span>
+          </button>
+          <button
+            type="button"
             data-testid="wf-open-commands"
             aria-label="Quick command search"
             title="Quick command search (Ctrl+K)"
@@ -981,6 +1031,7 @@ export default function WireframeWorkspace({
         {rightOpen ? (
           <div className="absolute inset-y-0 right-0 z-40 shadow-xl lg:static lg:z-auto lg:shadow-none">
             <WireframeInspector
+              allFrames={allFrames}
               selectedNodes={selectedNodes}
               selectedConnector={selectedConnector}
               snapToGrid={scene.snapToGrid}
@@ -1019,6 +1070,7 @@ export default function WireframeWorkspace({
               }
               onSetAutoLayout={handleSetAutoLayout}
               onAdaptFrame={handleAdaptFrame}
+              onOpenPreview={() => setPreviewOpen(true)}
             />
           </div>
         ) : null}
@@ -1056,6 +1108,25 @@ export default function WireframeWorkspace({
         open={commandOpen}
         commands={commands}
         onOpenChange={setCommandOpen}
+      />
+
+      {previewOpen ? (
+        <WireframePreviewModal
+          key={activeFrameId ?? 'none'}
+          open
+          scene={scene}
+          initialFrameId={activeFrameId}
+          onClose={() => setPreviewOpen(false)}
+        />
+      ) : null}
+
+      <WireframeExportDialog
+        open={exportOpen}
+        projectName={projectName}
+        scene={scene}
+        selectedFrameId={activeFrameId}
+        onOpenChange={setExportOpen}
+        onExportProjectJson={onDownloadBackup}
       />
 
       <ProjectsDialog

@@ -9,26 +9,29 @@ import { createId } from '../../shared/utils/id';
 import type { Point2D } from './coordinates';
 
 export function getToolOutlineParams(tool: StrokeTool, width: number) {
+  // Keep very thin strokes (1–2 slide units) smooth and visible on phones/zoomed-out views
+  // without altering stored widths of existing saved strokes.
+  const fineGuard = width <= 2.5 ? 0.12 : undefined;
   switch (tool) {
     case 'pencil':
       return {
-        size: Math.max(2, width * 0.7),
-        thinning: 0.25,
-        smoothing: 0.35,
-        streamline: 0.45,
+        size: Math.max(1.5, width * 0.78),
+        thinning: fineGuard ?? 0.25,
+        smoothing: 0.45,
+        streamline: 0.48,
         cap: true,
       };
     case 'marker':
       return {
-        size: width * 1.35,
-        thinning: 0.12,
+        size: Math.max(2, width * 1.35),
+        thinning: fineGuard ?? 0.12,
         smoothing: 0.6,
         streamline: 0.55,
         cap: true,
       };
     case 'highlighter':
       return {
-        size: width * 2.4,
+        size: Math.max(4, width * 2.4),
         thinning: 0,
         smoothing: 0.65,
         streamline: 0.6,
@@ -37,10 +40,10 @@ export function getToolOutlineParams(tool: StrokeTool, width: number) {
     case 'pen':
     default:
       return {
-        size: width,
-        thinning: 0.45,
-        smoothing: 0.5,
-        streamline: 0.5,
+        size: Math.max(1.5, width),
+        thinning: fineGuard ?? 0.45,
+        smoothing: width <= 2.5 ? 0.6 : 0.5,
+        streamline: 0.52,
         cap: true,
       };
   }

@@ -74,8 +74,8 @@ describe('PropertiesPanel', () => {
       <PropertiesPanel slideId={slideId} backgroundColor="#FFFFFF" elementCount={1} />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Thick' }));
-    expect(useToolStore.getState().strokeWidth).toBe(24);
+    await user.click(screen.getByRole('button', { name: 'Thick (12)' }));
+    expect(useToolStore.getState().strokeWidth).toBe(12);
 
     await user.click(screen.getByRole('button', { name: 'Clear page' }));
     expect(useDocumentStore.getState().slidesById[slideId]?.elements).toHaveLength(0);

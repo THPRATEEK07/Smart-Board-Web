@@ -11,6 +11,7 @@ import {
   Group,
   Layers,
   Lock,
+  Minus,
   Pencil,
   Sparkles,
   Trash2,
@@ -24,6 +25,7 @@ import type { TextFontId } from '../../core/model';
 import { cn } from '../../shared/utils/cn';
 import { ShapeFillPicker } from '../shapes/ShapeFillPicker';
 import { TextFormatToolbar, type TextStylePatch } from '../text/TextFormatToolbar';
+import { ThicknessSlider } from '../tools/ThicknessSlider';
 import type { LayerAction } from './groupAndLayer';
 import type { RectBox } from './selectionGeometry';
 
@@ -56,6 +58,12 @@ export interface SelectionTextStyleProps {
   onChange: (patch: TextStylePatch) => void;
 }
 
+export interface SelectionStrokeWidthProps {
+  width: number;
+  color: string;
+  onChange: (width: number) => void;
+}
+
 export interface SelectionMenuProps {
   bounds: RectBox;
   viewport: ViewportState;
@@ -69,6 +77,7 @@ export interface SelectionMenuProps {
   onRemoveBg?: () => void;
   onEditText?: () => void;
   textStyleProps?: SelectionTextStyleProps;
+  strokeWidthProps?: SelectionStrokeWidthProps;
   fillProps?: SelectionFillProps;
   arrangeProps?: SelectionArrangeProps;
 }
@@ -86,12 +95,14 @@ export function SelectionMenu({
   onRemoveBg,
   onEditText,
   textStyleProps,
+  strokeWidthProps,
   fillProps,
   arrangeProps,
 }: SelectionMenuProps) {
   const [fillOpen, setFillOpen] = useState(false);
   const [arrangeOpen, setArrangeOpen] = useState(false);
   const [textStyleOpen, setTextStyleOpen] = useState(false);
+  const [strokeSizeOpen, setStrokeSizeOpen] = useState(false);
   const isLocked = Boolean(arrangeProps?.isLocked);
 
   const rightTop = slideToScreen(
@@ -136,6 +147,25 @@ export function SelectionMenu({
         data-testid="selection-menu"
         className="flex flex-wrap items-center justify-center gap-0.5 rounded-lg border border-border bg-surface p-1 shadow-lg"
       >
+        {strokeWidthProps ? (
+          <button
+            type="button"
+            aria-label="Stroke thickness"
+            aria-expanded={strokeSizeOpen}
+            data-testid="selection-stroke-size-btn"
+            disabled={readOnly || isLocked}
+            onClick={() => {
+              setFillOpen(false);
+              setArrangeOpen(false);
+              setTextStyleOpen(false);
+              setStrokeSizeOpen((open) => !open);
+            }}
+            className={cn(btn, strokeSizeOpen && 'bg-accent-soft text-accent')}
+          >
+            <Minus className="h-4 w-4" aria-hidden="true" />
+            <span>Size</span>
+          </button>
+        ) : null}
         {fillProps ? (
           <button
             type="button"
@@ -275,6 +305,23 @@ export function SelectionMenu({
           <span>Delete</span>
         </button>
       </div>
+
+      {strokeWidthProps && strokeSizeOpen && !readOnly && !isLocked ? (
+        <div
+          role="dialog"
+          aria-label="Stroke thickness options"
+          data-testid="selection-stroke-size-popover"
+          className="w-[min(20rem,calc(100vw-1rem))] rounded-lg border border-border bg-surface p-3 shadow-lg"
+        >
+          <ThicknessSlider
+            label="Stroke thickness"
+            value={strokeWidthProps.width}
+            color={strokeWidthProps.color}
+            testIdPrefix="selection-thickness"
+            onChange={strokeWidthProps.onChange}
+          />
+        </div>
+      ) : null}
 
       {textStyleProps && textStyleOpen && !readOnly && !isLocked ? (
         <div

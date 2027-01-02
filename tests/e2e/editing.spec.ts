@@ -94,13 +94,13 @@ test('phone thickness check: Thin, Medium, and Thick strokes visible at fit and 
   expect(box).not.toBeNull();
   if (!box) return;
 
-  const chooseThickness = async (label: 'Thin' | 'Medium' | 'Thick') => {
+  const chooseThickness = async (width: 2 | 5 | 12) => {
     await page.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('button', { name: label }).click();
+    await page.getByTestId(`panel-thickness-preset-${width}`).click();
     await page.keyboard.press('Escape');
   };
 
-  await chooseThickness('Thin');
+  await chooseThickness(2);
   const beforeThin = await stage.screenshot();
   await drawLine(
     page,
@@ -112,7 +112,7 @@ test('phone thickness check: Thin, Medium, and Thick strokes visible at fit and 
   const afterThin = await stage.screenshot();
   expect(Buffer.compare(beforeThin, afterThin)).not.toBe(0);
 
-  await chooseThickness('Medium');
+  await chooseThickness(5);
   await drawLine(
     page,
     box.x + box.width * 0.15,
@@ -121,7 +121,7 @@ test('phone thickness check: Thin, Medium, and Thick strokes visible at fit and 
     box.y + box.height * 0.5,
   );
 
-  await chooseThickness('Thick');
+  await chooseThickness(12);
   await drawLine(
     page,
     box.x + box.width * 0.15,

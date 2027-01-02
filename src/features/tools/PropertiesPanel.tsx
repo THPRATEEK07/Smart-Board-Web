@@ -9,11 +9,12 @@ import {
   isDarkColor,
   MIN_VISIBLE_CONTRAST_RATIO,
 } from '../../shared/tokens/contrast';
-import { BOARD_BACKGROUNDS, THICKNESS_PRESETS } from '../../shared/tokens/palette';
+import { BOARD_BACKGROUNDS } from '../../shared/tokens/palette';
 import { Button } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
 import { BACKGROUND_PATTERNS } from '../slides/gridBackground';
 import { BackupActions } from './BackupActions';
+import { ThicknessSlider } from './ThicknessSlider';
 
 export interface PropertiesPanelProps {
   slideId: string;
@@ -180,41 +181,14 @@ export function PropertiesPanel({
           </section>
 
           <section aria-label="Line thickness">
-            <h2 className="m-0 mb-2 text-base font-bold text-ink">Thickness</h2>
-            <div className="flex flex-col gap-2">
-              {THICKNESS_PRESETS.map((preset) => {
-                const selected = strokeWidth === preset.width;
-                const dotSize = Math.round(preset.width * 0.75 + 4);
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={selected}
-                    disabled={readOnly}
-                    onClick={() => setStrokeWidth(preset.width)}
-                    className={cn(
-                      'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-md border-2 px-3 text-base',
-                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                      'disabled:cursor-not-allowed disabled:opacity-50',
-                      selected
-                        ? 'border-accent bg-accent-soft font-bold text-accent'
-                        : 'border-border bg-surface text-ink hover:bg-surface-hover',
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center"
-                    >
-                      <span
-                        className="rounded-full bg-current"
-                        style={{ width: dotSize, height: dotSize }}
-                      />
-                    </span>
-                    <span>{preset.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <ThicknessSlider
+              label="Thickness"
+              value={strokeWidth}
+              color={color}
+              disabled={readOnly}
+              testIdPrefix="panel-thickness"
+              onChange={(w) => setStrokeWidth(w)}
+            />
           </section>
 
           <section aria-label="Opacity and palm rejection" className="flex flex-col gap-3">
@@ -317,22 +291,16 @@ export function PropertiesPanel({
             </button>
           </div>
           {eraserMode === 'partial' ? (
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="flex items-center justify-between font-bold text-ink">
-                <span>Eraser size</span>
-                <span className="font-normal text-ink-muted">{eraserSize}px</span>
-              </span>
-              <input
-                type="range"
-                aria-label="Eraser size"
-                min={10}
-                max={90}
-                step={2}
-                value={eraserSize}
-                onChange={(e) => setEraserSize(Number(e.target.value))}
-                className="h-2 w-full cursor-pointer accent-accent"
-              />
-            </label>
+            <ThicknessSlider
+              label="Eraser size"
+              value={eraserSize}
+              min={4}
+              max={120}
+              isEraser
+              disabled={readOnly}
+              testIdPrefix="panel-eraser"
+              onChange={(s) => setEraserSize(s)}
+            />
           ) : (
             <p className="m-0 text-sm text-ink-muted">
               Drag across a stroke to remove it. Tap Undo if you change your mind.

@@ -29,12 +29,13 @@ describe('FloatingControlBar', () => {
       />,
     );
 
-    // Open Pen popup by tapping active Pen button, then pick Thick -> closes popup!
+    // Open Pen popup by tapping active Pen button, pick Thick (12) preset, then pick a colour -> closes popup!
     await user.click(screen.getByRole('button', { name: 'Pen' }));
     expect(screen.getByTestId('tool-options-popup')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Thick' }));
+    await user.click(screen.getByRole('button', { name: 'Thick (12)' }));
+    expect(useToolStore.getState().strokeWidth).toBe(12);
+    await user.click(screen.getByRole('button', { name: 'Blue' }));
     expect(screen.queryByTestId('tool-options-popup')).not.toBeInTheDocument();
-    expect(useToolStore.getState().strokeWidth).toBe(24);
 
     // Dock left / right
     const wrapper = screen.getByTestId('floating-control-bar').parentElement;

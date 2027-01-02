@@ -1,10 +1,19 @@
 import { create } from 'zustand';
 import type { StrokeTool, TextFontId } from '../model';
-import { DEFAULT_INK_COLOR, DEFAULT_STROKE_WIDTH } from '../../shared/tokens/palette';
+import {
+  DEFAULT_INK_COLOR,
+  DEFAULT_STROKE_WIDTH,
+  ERASER_MAX_SIZE,
+  ERASER_MIN_SIZE,
+  MAX_STROKE_WIDTH,
+  MIN_STROKE_WIDTH,
+} from '../../shared/tokens/palette';
 
 export type ActiveTool = 'pen' | 'eraser' | 'select' | 'hand' | 'laser' | 'text' | 'polygon';
 export type SelectionMode = 'box' | 'lasso';
 export type EraserMode = 'stroke' | 'partial';
+
+export type WidthTrackedTool = StrokeTool | 'eraser';
 
 export interface TextStyleDefaults {
   fontSize: number;
@@ -17,6 +26,50 @@ export interface TextStyleDefaults {
 }
 
 const TEXT_STYLE_STORAGE_KEY = 'sb_text_style_v1';
+const TOOL_WIDTHS_STORAGE_KEY = 'sb_tool_widths_v1';
+
+const DEFAULT_TOOL_WIDTHS: Record<WidthTrackedTool, number> = {
+  pen: DEFAULT_STROKE_WIDTH,
+  pencil: 4,
+  marker: 12,
+  highlighter: 16,
+  eraser: 28,
+};
+
+function clampWidth(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Math.round(val * 2) / 2));
+}
+
+function loadSavedToolWidths(): Record<WidthTrackedTool, number> {
+  try {
+    const raw = window.localStorage.getItem(TOOL_WIDTHS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_TOOL_WIDTHS };
+    const parsed = JSON.parse(raw) as Partial<Record<WidthTrackedTool, unknown>>;
+    const numOr = (key: WidthTrackedTool, min: number, max: number) => {
+      const v = parsed[key];
+      return typeof v === 'number' && Number.isFinite(v)
+        ? clampWidth(v, min, max)
+        : DEFAULT_TOOL_WIDTHS[key];
+    };
+    return {
+      pen: numOr('pen', MIN_STROKE_WIDTH, MAX_STROKE_WIDTH),
+      pencil: numOr('pencil', MIN_STROKE_WIDTH, MAX_STROKE_WIDTH),
+      marker: numOr('marker', MIN_STROKE_WIDTH, MAX_STROKE_WIDTH),
+      highlighter: numOr('highlighter', MIN_STROKE_WIDTH, MAX_STROKE_WIDTH),
+      eraser: numOr('eraser', ERASER_MIN_SIZE, ERASER_MAX_SIZE),
+    };
+  } catch {
+    return { ...DEFAULT_TOOL_WIDTHS };
+  }
+}
+
+function saveToolWidths(widths: Record<WidthTrackedTool, number>): void {
+  try {
+    window.localStorage.setItem(TOOL_WIDTHS_STORAGE_KEY, JSON.stringify(widths));
+  } catch {
+    // Ignore storage restrictions
+  }
+}
 
 const DEFAULT_TEXT_STYLE: TextStyleDefaults = {
   fontSize: 40,
@@ -73,6 +126,7 @@ export interface ToolState {
   fingerModeManuallySet: boolean;
   color: string;
   strokeWidth: number;
+  toolWidths: Record<WidthTrackedTool, number>;
   opacity: number;
   shapeFillColor: string | null;
   shapeFillOpacity: number;
@@ -94,16 +148,19 @@ export interface ToolState {
 
 export const DEFAULT_SHAPE_FILL_OPACITY = 0.35;
 
+const initialWidths = loadSavedToolWidths();
+
 export const useToolStore = create<ToolState>((set) => ({
   activeTool: 'pen',
   writingTool: 'pen',
   selectionMode: 'box',
   eraserMode: 'stroke',
-  eraserSize: 28,
+  eraserSize: initialWidths.eraser,
   drawWithFinger: true,
   fingerModeManuallySet: false,
   color: DEFAULT_INK_COLOR,
-  strokeWidth: DEFAULT_STROKE_WIDTH,
+  strokeWidth: initialWidths.pen,
+  toolWidths: initialWidths,
   opacity: 1,
   shapeFillColor: null,
   shapeFillOpacity: DEFAULT_SHAPE_FILL_OPACITY,
@@ -112,11 +169,13 @@ export const useToolStore = create<ToolState>((set) => ({
   setActiveTool: (activeTool) => set({ activeTool }),
   setWritingTool: (writingTool) =>
     set((state) => {
+      const rememberedWidth = state.toolWidths[writingTool];
       // Friendly defaults when switching into/out of highlighter so users don't get opaque blocks.
       if (writingTool === 'highlighter' && state.writingTool !== 'highlighter') {
         return {
           writingTool,
           activeTool: 'pen',
+          strokeWidth: rememberedWidth,
           opacity: state.opacity > 0.65 ? 0.38 : state.opacity,
         };
       }
@@ -124,26 +183,34 @@ export const useToolStore = create<ToolState>((set) => ({
         return {
           writingTool,
           activeTool: 'pen',
+          strokeWidth: rememberedWidth,
           opacity: state.opacity < 0.5 ? 1 : state.opacity,
         };
       }
-      return { writingTool, activeTool: 'pen' };
+      return { writingTool, activeTool: 'pen', strokeWidth: rememberedWidth };
     }),
   setSelectionMode: (selectionMode) => set({ selectionMode }),
   setEraserMode: (eraserMode) => set({ eraserMode }),
-  setEraserSize: (eraserSize) => {
-    const clamped = Math.min(120, Math.max(8, eraserSize));
-    set({ eraserSize: clamped });
-  },
+  setEraserSize: (eraserSize) =>
+    set((state) => {
+      const clamped = clampWidth(eraserSize, ERASER_MIN_SIZE, ERASER_MAX_SIZE);
+      const nextWidths = { ...state.toolWidths, eraser: clamped };
+      saveToolWidths(nextWidths);
+      return { eraserSize: clamped, toolWidths: nextWidths };
+    }),
   setDrawWithFinger: (drawWithFinger, manual = true) =>
     set((state) => ({
       drawWithFinger,
       fingerModeManuallySet: manual ? true : state.fingerModeManuallySet,
     })),
   setColor: (color) => set({ color }),
-  setStrokeWidth: (strokeWidth) => {
-    if (strokeWidth > 0) set({ strokeWidth });
-  },
+  setStrokeWidth: (strokeWidth) =>
+    set((state) => {
+      const clamped = clampWidth(strokeWidth, MIN_STROKE_WIDTH, MAX_STROKE_WIDTH);
+      const nextWidths = { ...state.toolWidths, [state.writingTool]: clamped };
+      saveToolWidths(nextWidths);
+      return { strokeWidth: clamped, toolWidths: nextWidths };
+    }),
   setOpacity: (opacity) => {
     const clamped = Math.min(1, Math.max(0.1, opacity));
     set({ opacity: clamped });

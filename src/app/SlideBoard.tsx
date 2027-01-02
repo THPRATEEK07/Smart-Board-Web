@@ -71,6 +71,8 @@ export function SlideBoard({
         ) ?? null)
       : null;
 
+  const selectedStrokes = selectedElements.filter((e) => e.type === 'stroke');
+  const firstStroke = selectedStrokes[0]?.type === 'stroke' ? selectedStrokes[0] : null;
   const selectedFillableShapes = selectedElements.filter(
     (el): el is Extract<typeof el, { type: 'shape' }> =>
       el.type === 'shape' && isFillableShape(el.shape),
@@ -157,6 +159,24 @@ export function SlideBoard({
           onEditText={
             selectedText && !readOnly
               ? () => actions.setEditingTextId(selectedText.id)
+              : undefined
+          }
+          strokeWidthProps={
+            firstStroke && !readOnly
+              ? {
+                  width: firstStroke.width,
+                  color: firstStroke.color,
+                  onChange: (nextWidth) => {
+                    const ids = new Set(selectedStrokes.map((s) => s.id));
+                    commitSlideElementsChange(slide.id, (draft) => {
+                      for (const el of draft) {
+                        if (el.type === 'stroke' && ids.has(el.id)) {
+                          el.width = nextWidth;
+                        }
+                      }
+                    });
+                  },
+                }
               : undefined
           }
           textStyleProps={

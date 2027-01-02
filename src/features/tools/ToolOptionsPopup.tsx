@@ -23,10 +23,11 @@ import {
   isDarkColor,
   MIN_VISIBLE_CONTRAST_RATIO,
 } from '../../shared/tokens/contrast';
-import { BOARD_BACKGROUNDS, THICKNESS_PRESETS } from '../../shared/tokens/palette';
+import { BOARD_BACKGROUNDS } from '../../shared/tokens/palette';
 import { BACKGROUND_PATTERNS } from '../slides/gridBackground';
 import { Button } from '../../shared/ui';
 import { cn } from '../../shared/utils/cn';
+import { ThicknessSlider } from './ThicknessSlider';
 
 export type ToolPopupKind = 'pen' | 'eraser' | 'select';
 
@@ -272,41 +273,14 @@ export function ToolOptionsPopup({
             </div>
           </div>
 
-          <div>
-            <p className="m-0 mb-1.5 text-sm font-bold text-ink">Thickness</p>
-            <div className="grid grid-cols-3 gap-1.5">
-              {THICKNESS_PRESETS.map((preset) => {
-                const selected = strokeWidth === preset.width;
-                const dotSize = Math.round(preset.width * 0.6 + 4);
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={selected}
-                    disabled={readOnly}
-                    onClick={() => {
-                      setStrokeWidth(preset.width);
-                      onClose();
-                    }}
-                    className={cn(
-                      'flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border-2 px-1 py-1 text-sm',
-                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-                      selected
-                        ? 'border-accent bg-accent-soft font-bold text-accent'
-                        : 'border-border bg-surface text-ink hover:bg-surface-hover',
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="rounded-full bg-current"
-                      style={{ width: dotSize, height: dotSize }}
-                    />
-                    <span>{preset.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <ThicknessSlider
+            label="Thickness"
+            value={strokeWidth}
+            color={color}
+            disabled={readOnly}
+            testIdPrefix="popup-thickness"
+            onChange={(w) => setStrokeWidth(w)}
+          />
 
           <label className="flex flex-col gap-1 text-sm">
             <span className="flex items-center justify-between font-bold text-ink">
@@ -440,22 +414,16 @@ export function ToolOptionsPopup({
             </button>
           </div>
           {eraserMode === 'partial' ? (
-            <label className="flex flex-col gap-1 text-sm">
-              <span className="flex items-center justify-between font-bold text-ink">
-                <span>Eraser size</span>
-                <span className="text-xs font-normal text-ink-muted">{eraserSize}px</span>
-              </span>
-              <input
-                type="range"
-                aria-label="Eraser size"
-                min={10}
-                max={90}
-                step={2}
-                value={eraserSize}
-                onChange={(e) => setEraserSize(Number(e.target.value))}
-                className="h-2 w-full cursor-pointer accent-accent"
-              />
-            </label>
+            <ThicknessSlider
+              label="Eraser size"
+              value={eraserSize}
+              min={4}
+              max={120}
+              isEraser
+              disabled={readOnly}
+              testIdPrefix="popup-eraser"
+              onChange={(s) => setEraserSize(s)}
+            />
           ) : (
             <p className="m-0 text-sm text-ink-muted">
               Drag across any stroke to remove it. Tap Undo if you change your mind.
